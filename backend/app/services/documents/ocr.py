@@ -32,6 +32,42 @@ class OCRResult:
     meta: dict = field(default_factory=dict)
 
 
+# Measured on the extraction benchmark's photos and scans (tune split, figure recall = share of the printed numbers
+# found in the OCR text; docs/SCORING_FIX_VERIFICATION.md, "OCR clean-up"): shrinking images larger than this kept
+# recall the same (it was faster in one run, not in another); flattening uneven lighting helped phone photos and
+# slightly hurt flat scans, so it is used for photos only. Contrast stretching and upscaling lowered recall and are not used.
+MAX_OCR_SIDE = 2400
+
+
+def prepare_for_ocr(image_bytes: bytes, photo: bool = False) -> bytes:
+    """The image OCR should read: shrunk to MAX_OCR_SIDE on its long side, and for a phone photo, with uneven
+    lighting flattened (divided by a blurred background). Any failure returns the original bytes unchanged."""
+    if not settings.OCR_PREPROCESS:
+        return image_bytes
+    try:
+        import cv2
+        import numpy as np
+
+        img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            return image_bytes
+        changed = False
+        height, width = img.shape[:2]
+        if max(height, width) > MAX_OCR_SIDE:
+            scale = MAX_OCR_SIDE / max(height, width)
+            img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+            changed = True
+        if photo:
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            background = cv2.medianBlur(cv2.dilate(gray, np.ones((7, 7), np.uint8)), 21)
+            img = cv2.cvtColor(cv2.divide(gray, background, scale=255), cv2.COLOR_GRAY2BGR)
+            changed = True
+        return cv2.imencode(".png", img)[1].tobytes() if changed else image_bytes
+    except Exception as exc:  # clean-up is an optimisation; it must never stop a document being read
+        logger.warning("Image clean-up before OCR failed, reading the original: %s", exc)
+        return image_bytes
+
+
 class OCREngine(abc.ABC):
     name = "abstract"
 
@@ -284,7 +320,8 @@ class OCRService:
             return self.rapidocr
         return None
 
-    def run(self, image_bytes: bytes, lang: Optional[str] = None) -> OCRResult:
+    def run(self, image_bytes: bytes, lang: Optional[str] = None, photo: bool = False) -> OCRResult:
+        """`photo`: a phone photo (uneven lighting) rather than a flat scan; see prepare_for_ocr."""
         engine = self.select()
         if engine is None:
             return OCRResult(
@@ -293,7 +330,7 @@ class OCRService:
                 error="No OCR engine available. Install Tesseract (and set TESSERACT_CMD) "
                 "or install rapidocr-onnxruntime.",
             )
-        return engine.run(image_bytes, lang=lang)
+        return engine.run(prepare_for_ocr(image_bytes, photo=photo), lang=lang)
 
 
 _ocr_service: Optional[OCRService] = None

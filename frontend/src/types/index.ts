@@ -324,6 +324,8 @@ export interface NormalizedQuotation {
   warranty: string | null
   additional_attributes: Record<string, unknown>
   missing_fields: string[]
+  /** Not printed on the document but computed exactly from figures that were. */
+  derived_fields?: string[]
   normalized_at: string | null
 }
 

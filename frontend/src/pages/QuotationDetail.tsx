@@ -296,6 +296,11 @@ export function QuotationDetailPage() {
           <span className="font-medium">Ready</span>
         </div>
       )}
+      {!busy && !failed && (effective?.derived_fields?.length ?? 0) > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Not printed on the document, worked out from its other figures: {effective!.derived_fields!.map(plainField).join(", ")}.
+        </p>
+      )}
 
       {saveError && (
         <Alert tone="error">

@@ -62,6 +62,7 @@ def _validity_days(value: Optional[str]) -> Optional[int]:
 def normalize_quotation(extraction: AIExtractionResult, currency_default: str = "INR") -> NormalizedQuotation:
     normalized = NormalizedQuotation()
     missing: list[str] = []
+    derived: list[str] = []
 
     # ------------------------------------------------------------------
     # Supplier
@@ -165,13 +166,20 @@ def normalize_quotation(extraction: AIExtractionResult, currency_default: str = 
         computed_subtotal=round(computed_subtotal, 2) if subtotal_complete and computed_subtotal else None,
         landed_total=landed_total,
     )
+    # A figure not printed but exactly computable from what was read is derived, not missing: the subtotal when every
+    # line is priced, the total when the subtotal and GST are known. Anything else not printed is missing.
+    tax_known = commercials.tax_amount is not None or commercials.tax_percentage is not None
+    derivable = {
+        "pricing.subtotal": subtotal_complete and computed_subtotal > 0,
+        "pricing.total_amount": subtotal is not None and tax_known,
+    }
     for field, value in (
         ("pricing.subtotal", commercials.subtotal),
         ("pricing.total_amount", commercials.total_amount),
         ("pricing.tax", commercials.tax_amount if commercials.tax_amount is not None else commercials.tax_percentage),
     ):
         if value is None:
-            missing.append(field)
+            (derived if derivable.get(field) else missing).append(field)
 
     # ------------------------------------------------------------------
     # Delivery
@@ -226,5 +234,6 @@ def normalize_quotation(extraction: AIExtractionResult, currency_default: str = 
         k: v for k, v in extraction.additional_attributes.items() if not k.startswith("_")
     }
     normalized.missing_fields = missing
+    normalized.derived_fields = derived
     normalized.normalized_at = datetime.now(timezone.utc).isoformat()
     return normalized

@@ -11,7 +11,8 @@ Stack: FastAPI + MongoDB (Motor) backend, React/TypeScript/Vite frontend. AI ext
 ## 2. Current state (verified 28 Nov)
 | Check | Result |
 |---|---|
-| Backend `pytest -q` (from `backend/`, run alone) | **8,574 passed, 60 skipped, 0 failed** (6 min 44 s, after the edge-case and final quality rounds) |
+| Backend `pytest -q` (from `backend/`, run alone) | **8,587 passed, 60 skipped, 0 failed** (5 min 36 s, after the technical-improvements round) |
+| Browser tests `npm run test:e2e` (from `frontend/`) | 6 passed |
 | Frontend `npx tsc --noEmit -p .` / `npx vite build` | clean / builds |
 | Last change after the full run | scorecard `VERSION = 3`; the two scorecard test files pass (47) |
 
@@ -63,7 +64,7 @@ vendor payments (fictional), Kaggle "vendor performance" (fictional liquor retai
    `python -m ml.extraction_benchmark --split tune --fresh --pace 8` alone. Never re-read the locked split.
 
 **Recommended next**
-3. **Review flag is too strict:** 61 of 74 dev quotations (82%) need review, mostly "line missing a line total"
+3. **Review flag (done 28 Nov):** computable figures no longer flagged: 80% to 61% on the 74 dev quotations (which are 8 distinct files; 75% to 62% per file). Rows with no figures were NOT dropped: they are real misreads. Old note:
    when quantity and rate are present. Accepting computable lines would cut it to ~27%. Not done — awaiting go-ahead.
    Also drop item "lines" with no quantity, rate or amount (headings/notes).
 4. Reprocess the 74 dev quotations with the current pipeline (costs AI quota; corrections are kept).

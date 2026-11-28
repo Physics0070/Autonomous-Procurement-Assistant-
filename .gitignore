@@ -33,3 +33,7 @@ backend/ml/artifacts/orgs/
 
 # Database backups (scripts/backup_db.py); keep copies off this machine
 /backups/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

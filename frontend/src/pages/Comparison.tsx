@@ -21,6 +21,7 @@ import { useComparison, useComputeComparison, useRequests } from "@/hooks/querie
 import { useCommunicationActions, usePurchaseOrderActions, useRunSupervisor } from "@/hooks/automation"
 import { AgentRuns } from "@/components/AgentRuns"
 import { cn, formatCurrency, scoreBadge } from "@/lib/utils"
+import { ApiError } from "@/lib/api"
 import type { SupplierScore } from "@/types"
 
 const TRY_AGAIN = "We could not do this right now. Please try again in a minute."
@@ -124,8 +125,10 @@ export function ComparisonPage() {
         !window.confirm(`${supplier.supplier_name} needs review before award:\n\n${supplier.review_reasons.join("\n")}\n\nAward anyway?`)) {
       return
     }
-    act(award.mutateAsync({ requestId: requestId ?? "", quotationId: supplier.quotation_id, confirmReview: supplier.requires_review }),
-        "/purchase-orders")
+    // A refused award (409) says why: the comparison is out of date, or the request already has an order. Show it.
+    award.mutateAsync({ requestId: requestId ?? "", quotationId: supplier.quotation_id, confirmReview: supplier.requires_review })
+      .then(() => navigate("/purchase-orders"))
+      .catch((e) => setActionError(e instanceof ApiError && e.status === 409 ? e.message : TRY_AGAIN))
   }
   const act = (promise: Promise<unknown>, to: string) =>
     promise.then(() => navigate(to)).catch(() => setActionError(TRY_AGAIN))

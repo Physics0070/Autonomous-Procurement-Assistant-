@@ -41,7 +41,7 @@ Nothing is e-mailed by the app and nothing is ordered without a person approving
 | Supplier arithmetic mistakes sent for review (code-generated benchmark) | 11 of 11 |
 | HSN code, heading accuracy with the model | 91% on general goods, 98.8% on the easy benchmark |
 | Price errors caught (team-supplied labelled file) | precision 0.75, recall 1.00 |
-| Automated tests | 8,574 passing, 60 skipped, 0 failing in the latest complete run (8,000+ generated stress cases); fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
+| Automated tests | 8,587 passing, 60 skipped, 0 failing in the latest complete run (about 420 written test functions, expanded to 8,000+ generated stress cases), plus 6 browser tests of the main flow; fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
 
 **Team:** Vishwajeet Surve, Soham Joshi, Soham Mote and Atharva Sonje, Department of Computer Engineering, Vishwakarma Institute of Technology, Pune. Guide: Prashant L. Mandale.
 
@@ -127,6 +127,7 @@ Checks and measurements (from `backend/`, MongoDB running):
 
 ```bash
 pytest -q                                  # 8,000+ unit, API and stress tests, about 6 minutes
+cd ../frontend && npm run test:e2e          # browser tests of the main flow (own servers and database; see frontend/e2e/README.md)
 python -m ml.validate_numbers              # risk, price-error and forecast numbers with intervals
 python scripts/measure_latency.py --ai     # API latency (needs DEMO_EMAIL and DEMO_PASSWORD set)
 python scripts/make_samples.py             # regenerate the sample quotations
@@ -166,15 +167,18 @@ The complete picture (all numbers, models, APIs and limits) is in the [final rep
 - [x] Late-delivery risk, price-error detection, forecast with range, HSN suggestion
 - [x] Assistant with search over your own quotations and e-mails
 - [x] Dark amber interface and the original file beside the extracted numbers
-- [x] 8,000+ automated tests and a published validation report (latest complete run: 8,574 passed, 60 skipped)
+- [x] 8,000+ automated tests and a published validation report (latest complete run: 8,587 passed, 60 skipped)
+- [x] Browser tests of the main flow (Playwright)
+- [x] Fewer needless review flags: figures that can be computed exactly are shown as computed, not flagged
 - [x] Evidence-based supplier scorecard: receipt-based on-time in full, line-level inspection, invoice checks
 - [x] Safe award: fresh comparison required, one live purchase order per request, GST basis reviewed
-- [ ] Faster photo reading: install Tesseract and clean images before OCR
+- [x] Image clean-up before OCR (photos: 72.8% to 75.4% of printed figures found on the tune split, 65.1% to 69.0% on the locked split)
+- [ ] Install Tesseract and compare it with RapidOCR on the same benchmark
 - [ ] Reliable handwriting: make the page-image reading the main one for low-confidence scans
 - [x] Sign-in and AI request limits, upload content checks, backup and restore script
 - [ ] An AI spend cap, shared rate-limit store for more than one server, then a public deployment
 - [ ] WhatsApp Business collection
-- [ ] Check every page on a phone and in every state (the latest purchase-order and quotation-review changes were type-checked and built, not yet tried in a browser)
+- [ ] Check every page on a phone and in every state (the main flow is now covered by browser tests on desktop)
 - [ ] Validate the scorecard thresholds against real pilot deliveries
 - [ ] Verify Gmail end to end with a real mailbox (not yet done: needs one quotation sent as an attachment from
       another address to the connected inbox; Drive filing is verified)

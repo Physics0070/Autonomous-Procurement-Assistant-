@@ -115,6 +115,7 @@ class Settings(BaseSettings):
 
     # --- OCR ---
     OCR_ENGINE: str = "auto"  # auto | tesseract | rapidocr | none
+    OCR_PREPROCESS: bool = True  # shrink very large images; flatten uneven lighting on photos (ocr.prepare_for_ocr)
     TESSERACT_CMD: str = ""  # explicit path to tesseract.exe if not on PATH
     # If a PDF page yields fewer characters than this, treat it as scanned.
     PDF_TEXT_MIN_CHARS_PER_PAGE: int = 60

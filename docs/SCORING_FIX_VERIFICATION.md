@@ -236,3 +236,96 @@ change no longer match the fingerprint and must be recomputed before award.
   defaults are in the fingerprint.
 * **Gmail end to end is still not verified** with a real mailbox (waiting on the team to send one quotation as an
   attachment from another address). Drive filing is verified.
+
+
+---
+
+# Technical improvements (fourth round, 28 November 2026): review flag, browser tests, OCR clean-up
+
+## Results
+
+| Run | Result |
+|---|---|
+| `tests/test_review_flag.py` before the change | 2 failed, 5 passed (the 5 are guards that real gaps stay flagged) |
+| Same file after | 7 passed |
+| `tests/test_ocr_prepare.py` (written with the change, not before: the evidence for the clean-up is the measurement below) | 6 passed |
+| Browser tests `frontend/e2e/main-flow.spec.ts` (Playwright, installed Edge) | **6 passed** (26 s); with the comparison-page fix removed, the refused-award test fails as it should |
+| **Complete backend suite**, run alone | **8,587 passed, 60 skipped, 0 failed** (5 min 36 s) |
+| Frontend `tsc --noEmit -p .` / `vite build` | no errors / built |
+
+## 1. Review flag
+
+**What was measured** (re-validating each stored dev quotation's own extraction, no AI calls):
+
+| Set | Before | After |
+|---|---|---|
+| 74 dev quotations in the database | 59 flagged (80%) | 45 flagged (61%) |
+| The same, one per distinct file (8 files) | 6 of 8 (75%) | 5 of 8 (62%) |
+
+The earlier "82%, cut to about 27%" estimate did not hold up. Two findings:
+
+* **The 74 are 8 distinct files uploaded repeatedly** (28 are two Balaji Hardware files), so the 82% mostly measured repeats.
+* **The handoff's idea of dropping lines with no figures would have hidden real misreads.** All 27 such lines were
+  `PVC PIPE-2INCH` from the Balaji quotation, where the document says `100 292 29200` and OCR glued "100 292"
+  together; the model returned no figures. Flagging it is right, so those lines are kept and still flagged.
+
+**Change:** a figure that was not printed but is exactly computable is no longer a review reason: a line amount from
+quantity x rate (`computed_line_total`, info), a subtotal when every line is priced, and a total when the subtotal
+and GST are known (`missing_total` as info). Such fields are listed as `derived_fields` (shown on the quotation
+screen as "not printed, worked out from its other figures"), not `missing_fields`. Everything else stays flagged:
+lines with no figures or no quantity, a total with no GST information, mismatched arithmetic. What remains flagged on
+the distinct files is real: GST, payment terms or delivery time not on the document, a misread line, an arithmetic
+mismatch.
+
+Tests: `test_a_line_with_quantity_and_rate_but_no_printed_total_is_computed_not_flagged`,
+`test_an_unprinted_subtotal_and_total_are_computed_when_every_line_and_gst_are_known` (failed before), and the guards
+`test_a_line_with_no_numbers_read_is_still_flagged`, `test_a_line_missing_its_quantity_is_still_flagged`,
+`test_an_unprinted_total_without_gst_information_is_still_flagged`,
+`test_an_unprinted_subtotal_with_an_unpriced_line_is_still_missing`, `test_a_printed_total_that_does_not_add_up_is_still_flagged`.
+
+## 2. Browser tests
+
+`frontend/e2e/` (Playwright, `npm run test:e2e`): sign in, compare two quotations, award one, see a second award on
+the same request refused with the server's reason, approve, send and deliver with one line left "not inspected", and
+confirm a supplier's arithmetic error. The tests start their own backend (port 8001) on a separate database
+`procurement_assistant_e2e`, seeded fresh by `backend/scripts/seed_e2e.py` (refuses any database not ending in
+`_e2e`), with every AI key blanked, and their own Vite server (5174); they use the installed Edge, no browser download.
+
+They found a real defect: the comparison page showed "We could not do this right now" for every refused award, so
+the reasons added in the earlier rounds (comparison out of date, request already has an order) never reached the
+user. It now shows the server's message for a 409. With that fix removed the test fails; with it, all 6 pass.
+
+## 3. OCR clean-up (photos and scans)
+
+Measured on the extraction benchmark's photos and scans (code-generated, with exact ground truth), as **figure
+recall**: the share of printed numbers (quantities, rates, line amounts, subtotal, GST, total) that appear in the OCR
+text. No AI calls. Engine: RapidOCR (Tesseract is not installed on this machine). Variants were compared on the tune
+split only; the locked split was measured once, before and after.
+
+| Variant (tune split, 45 documents) | All | Scans | Photos |
+|---|---|---|---|
+| none (before) | 78.9% | 84.4% | 72.8% |
+| shrink images over 2,400 px | 78.9% | 84.4% | 72.8% |
+| contrast stretch (CLAHE) | 77.6% | 83.4% | 71.1% |
+| flatten uneven lighting | 79.8% | 83.9% | 75.4% |
+| deskew | 78.9% | 84.4% | 72.8% |
+| upscale + contrast | 74.8% | 81.9% | 66.9% |
+| **adopted: shrink; flatten lighting on photos only** | **80.1%** | 84.4% | 75.4% |
+
+| Locked split (15 documents, measured once) | All | Scans | Photos |
+|---|---|---|---|
+| before | 82.5% | 97.9% | 65.1% |
+| after | **84.4%** | 97.9% | **69.0%** |
+
+`ocr.prepare_for_ocr` (setting `OCR_PREPROCESS`, on by default); any failure falls back to the original image.
+Already in place before this round: for photos and scans the page-image reading is used when its own checks are no
+worse than the OCR-text reading (`second_reader.reconcile_readings`).
+
+## Limitations (this round)
+
+* **Handwriting is not measured here.** The benchmark photos are printed documents; the two real handwritten
+  quotations (56-67%) are private and unlabelled for this check. Whether the clean-up helps handwriting is unknown.
+* **Figure recall is an OCR measure, not end-to-end extraction accuracy;** re-scoring extraction needs AI quota.
+* **The speed effect of shrinking was not consistent** (faster in one run, not in another), so none is claimed.
+* **Tesseract was not installed** (it needs a system download); results are for RapidOCR.
+* **The review-flag rates are on 8 distinct files.** A bigger, independent set is still needed.

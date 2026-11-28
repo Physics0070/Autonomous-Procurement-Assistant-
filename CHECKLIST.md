@@ -208,3 +208,7 @@ Updated after every task. ✅ done · 🔄 in progress · ⬜ not started · ⚠
 | F4 | One untimed upload cleared silence for every round | ✅ fixed | upload closes only the round open at its upload time |
 | F5 | Release check | ✅ | new file 12 failed / 1 passed before, 13 passed after; related 143 passed; **complete backend suite alone: 8,574 passed, 60 skipped, 0 failed**; tsc clean; vite build ok; Gmail end to end still ⚠️ waiting on team |
 | F6 | README brought up to date | ✅ | features (GST/currency review gates, evidence scorecard, safe award, receipts), test count 8,574, usage (inspection, confirming supplier errors), roadmap (limits done; spend cap, browser check, scorecard validation, Gmail open) |
+| T1 | Review flag too strict | ✅ fixed | computable line amount / subtotal / total no longer flagged; 80% → 61% on 74 dev quotations (8 distinct files: 75% → 62%); no-figure rows kept (real misreads); `test_review_flag.py` 2 failed → 7 passed |
+| T2 | Browser tests | ✅ | Playwright, 6 passed against own backend and `procurement_assistant_e2e`; found and fixed the comparison page hiding refused-award reasons |
+| T3 | OCR clean-up for photos and scans | ✅ | figure recall tune 78.9% → 80.1% (photos 72.8 → 75.4), locked 82.5% → 84.4% (photos 65.1 → 69.0); handwriting not measured; Tesseract not installed |
+| T4 | Regression | ✅ | complete backend suite alone 8,587 passed, 60 skipped, 0 failed; tsc clean; vite build ok |

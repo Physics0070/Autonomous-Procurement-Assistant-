@@ -32,7 +32,7 @@ def extract_image(
         doc.metadata["ocr_skipped_reason"] = "no_engine"
         return doc
 
-    result = ocr.run(data, lang=None)
+    result = ocr.run(data, lang=None, photo=True)
     if result.error:
         doc.extraction_errors.append(f"OCR failed: {result.error}")
         return doc

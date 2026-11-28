@@ -255,7 +255,12 @@ def validate_extraction(extraction: AIExtractionResult, source_text: Optional[st
             )
             if value is None
         ]
-        if missing:
+        if missing == ["total_price"]:
+            # Quantity and rate were read; the amount is exactly their product, so nothing is missing to a reader.
+            add(f"{prefix}", "computed_line_total",
+                "Line amount not printed; worked out as quantity x unit price.",
+                severity=Severity.INFO, observed=item.original_name, item_index=index)
+        elif missing:
             # A priced line with neither quantity nor rate is usually OCR gluing two numbers together
             # ("100 292" read as "100292"). That is an error, so the extraction agent re-reads once
             # with the hint that quantity x unit price must equal the line total.
@@ -331,7 +336,14 @@ def validate_extraction(extraction: AIExtractionResult, source_text: Optional[st
             add("commercials.total_amount", "implausible_total",
                 "Total amount is implausibly large.", observed=commercials.total_amount)
     else:
-        add("commercials.total_amount", "missing_total", "No total amount was found.")
+        # Computable when the subtotal is printed or every line is priced, and GST is known: then not a gap.
+        has_subtotal = commercials.subtotal is not None or (subtotal_is_complete and computed_subtotal > 0)
+        has_tax = commercials.tax_amount is not None or commercials.tax_percentage is not None
+        if has_subtotal and has_tax:
+            add("commercials.total_amount", "missing_total",
+                "No total printed; worked out as subtotal - discount + GST + transportation.", severity=Severity.INFO)
+        else:
+            add("commercials.total_amount", "missing_total", "No total amount was found.")
 
     if commercials.delivery_days is not None and not (0 <= commercials.delivery_days <= 365):
         add("commercials.delivery_days", "implausible_delivery",

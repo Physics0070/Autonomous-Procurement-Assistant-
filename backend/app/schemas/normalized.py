@@ -98,6 +98,8 @@ class NormalizedQuotation(APIModel):
 
     additional_attributes: dict[str, Any] = Field(default_factory=dict)
     missing_fields: List[str] = Field(default_factory=list)
+    # Not printed on the document but computed exactly from figures that were (e.g. a subtotal from priced lines).
+    derived_fields: List[str] = Field(default_factory=list)
     normalized_at: Optional[str] = None
 
 

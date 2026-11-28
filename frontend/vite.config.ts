@@ -12,7 +12,8 @@ export default defineConfig({
     proxy: {
       // Keeps the browser same-origin in development; production points
       // VITE_API_BASE_URL at the deployed backend instead.
-      "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
+      // API_PROXY_TARGET lets the browser tests point at their own backend (see e2e/README.md).
+      "/api": { target: process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000", changeOrigin: true },
     },
   },
 })
