@@ -21,7 +21,7 @@ This project automates that chain while keeping a person in charge:
 
 - **Collect:** upload PDF, scan, photo, Excel (`.xlsx` and old `.xls`) or CSV, or collect automatically from Gmail (read-only).
 - **Understand:** OCR where needed, AI extraction, then checks that every figure appears in the document, the arithmetic adds up, the GST number's check digit is valid, and a second reader looks at the page image and flags any amount the two readings disagree on.
-- **Compare:** weighted scoring in code (price, delivery, payment terms, supplier performance, other terms) with a written explanation. The language model never does arithmetic. Prices are compared only when their GST treatment is known and in the same currency; a quotation in another currency, with an unknown GST basis or a price far out of range needs review and is never the recommendation.
+- **Compare:** weighted scoring in code (price, delivery, payment terms, supplier performance, other terms) with a written explanation. The language model never does arithmetic. Prices are compared only when their GST treatment is known and in the same currency; a quotation in another currency, with an unknown GST basis, a price far out of range or none of the requested items needs review and is never the recommendation.
 - **Score suppliers on evidence:** a rule-based scorecard from your own records (on-time in full from recorded receipts, rejection rate from lines actually inspected, fulfilment, invoice checks, reply time per quote request). Each factor shows how much of it is backed by records; with too few orders a supplier is "new" or "provisional" rather than guessed.
 - **Act:** RFQ and negotiation e-mail drafts with a guardrail that stops them naming a competitor, and purchase orders with the correct CGST, SGST or IGST split and discounts, a PDF, and filing to Google Drive. An award needs an up-to-date comparison, and a request has at most one live purchase order. What arrived, what was rejected at inspection and what was invoiced are recorded on delivery.
 - **Decide:** a supervisor agent routes specialist agents (comparison, recommendation, risk, negotiation, purchase order), pauses for approval, and resumes. An assistant answers questions from your own records.
@@ -39,11 +39,12 @@ Nothing is e-mailed by the app and nothing is ordered without a person approving
 | Late-delivery alerts (per-segment thresholds, Dec 2026) | 61.5% of late orders caught, 32.0% of alerts right; external vendors 18 of 38 caught (0 before) |
 | Extraction on **real supplier quotations** (16 documents; answers read off the originals during development, not an independent label set) | 96.6 to 96.9% of fields (typed documents about 98%). Real handwriting, 11 Dec (answer keys typed by the team, not independent): 93.0% on 10 notebook bills and 83.1% on 8 handwritten quotations; line items 97 to 98%, no values invented, every wrong total flagged; known gaps: GSTINs and delivery written as a date |
 | Extraction on **code-generated benchmark quotations** (40 held back and read once, not real suppliers' documents) | 97.7% of fields (digital PDF 99.8%, Excel 100%, photo 98.9%, scanned PDF 89.6%); current benchmark, all 130 re-scored on 4 Dec: 98.0% (scanned PDF 96.8%, photo 95.0%); method in [docs/EXTRACTION_BENCHMARK.md](docs/EXTRACTION_BENCHMARK.md) |
-| Supplier arithmetic mistakes sent for review (code-generated benchmark) | 11 of 11 |
+| OCR alone on photos (before the AI reads the text) | finds about 70 to 75% of the printed figures; the AI extraction and the image second reader take field accuracy to about 97% on real typed quotations |
+| Supplier arithmetic mistakes sent for review | 11 of 11 on the code-generated benchmark; 4 of 4 on the real handwritten documents |
 | HSN code, heading accuracy with the model | 91.3% [85.7 to 94.9] on 150 random items of the team's 750-item set (11 Dec), 98.8% on the easy benchmark; without the model (BM25 text search) 67.1% on the benchmark test items and 40.8% on the 750 |
 | Demand forecast error (WAPE, 4 real SCMS series, 12 cut-offs) | 21.4% shipment count, 29.8% ARV, 30.7% order value, 54.8% HRDT (bursty demand) |
 | Price errors caught (team-supplied labelled file) | precision 0.75, recall 1.00 |
-| Automated tests | 8,610 passing, 60 skipped, 0 failing in the latest complete run (12 Dec 2026) (about 420 written test functions, expanded to 8,000+ generated stress cases), plus 6 browser tests of the main flow; fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
+| Automated tests | 8,610 passing, 60 skipped, 0 failing in the latest complete run (12 Dec 2026) (about 420 written test functions, expanded to 8,000+ generated stress cases), plus 6 of 6 browser tests of the main flow; a final end-to-end check on 12 Dec also ran live uploads and the live AI agent; fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
 
 **Team:** Vishwajeet Surve, Soham Joshi, Soham Mote and Atharva Sonje, Department of Computer Engineering, Vishwakarma Institute of Technology, Pune. Guide: Prashant L. Mandale.
 
@@ -176,7 +177,9 @@ The complete picture (all numbers, models, APIs and limits) is in the [final rep
 - [x] Safe award: fresh comparison required, one live purchase order per request, GST basis reviewed
 - [x] Image clean-up before OCR (photos: 72.8% to 75.4% of printed figures found on the tune split, 65.1% to 69.0% on the locked split)
 - [ ] Install Tesseract and compare it with RapidOCR on the same benchmark
-- [ ] Reliable handwriting: make the page-image reading the main one for low-confidence scans
+- [x] Real handwriting measured on 18 documents (93.0% on 10 bills, 83.1% on 8 quotations; answer keys typed by the team)
+- [x] Final end-to-end check (12 Dec): all tests, browser tests and a live run; one fix (a quotation for none of the requested items is never recommended)
+- [ ] Reliable handwriting: make the page-image reading the main one for low-confidence scans, and fix handwritten GSTINs and delivery written as a date
 - [x] Sign-in and AI request limits, upload content checks, backup and restore script
 - [ ] An AI spend cap, shared rate-limit store for more than one server, then a public deployment
 - [ ] WhatsApp Business collection
