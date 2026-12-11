@@ -24,6 +24,7 @@ This project automates that chain while keeping a person in charge:
 - **Compare:** weighted scoring in code (price, delivery, payment terms, supplier performance, other terms) with a written explanation. The language model never does arithmetic. Prices are compared only when their GST treatment is known and in the same currency; a quotation in another currency, with an unknown GST basis, a price far out of range or none of the requested items needs review and is never the recommendation.
 - **Score suppliers on evidence:** a rule-based scorecard from your own records (on-time in full from recorded receipts, rejection rate from lines actually inspected, fulfilment, invoice checks, reply time per quote request). Each factor shows how much of it is backed by records; with too few orders a supplier is "new" or "provisional" rather than guessed.
 - **Act:** RFQ and negotiation e-mail drafts with a guardrail that stops them naming a competitor, and purchase orders with the correct CGST, SGST or IGST split and discounts, a PDF, and filing to Google Drive. An award needs an up-to-date comparison, and a request has at most one live purchase order. What arrived, what was rejected at inspection and what was invoiced are recorded on delivery.
+- **Negotiate:** the asked-for price comes from one of two places. The Negotiate button asks for 5% below the quotation's pre-GST subtotal by default (`NEGOTIATION_DEFAULT_DISCOUNT_PCT`), or the discount or exact price the buyer types; the AI only rewrites the wording and must keep every figure. In a supervisor run, the Negotiation Agent first looks up what was paid and quoted before for these items, this supplier's delivery record and earlier negotiations, then proposes its own target; a guardrail rejects any draft that names another supplier or their amount, a critic model rejects invented figures, and if either fails the 5% template is used. Every negotiation e-mail waits for a person's approval.
 - **Decide:** a supervisor agent routes specialist agents (comparison, recommendation, risk, negotiation, purchase order), pauses for approval, and resumes. An assistant answers questions from your own records.
 - **Learn:** calibrated late-delivery risk, price-error detection, spend reports, demand forecasts with a range, and HSN code suggestion from the official GST master.
 
@@ -182,6 +183,7 @@ The complete picture (all numbers, models, APIs and limits) is in the [final rep
 - [ ] Reliable handwriting: make the page-image reading the main one for low-confidence scans, and fix handwritten GSTINs and delivery written as a date
 - [x] Sign-in and AI request limits, upload content checks, backup and restore script
 - [ ] An AI spend cap, shared rate-limit store for more than one server, then a public deployment
+- [ ] Negotiation: keep the agent's target within 0 to 20% below the quote, and say "before GST" in the template's asked-for amount
 - [ ] WhatsApp Business collection
 - [ ] Check every page on a phone and in every state (the main flow is now covered by browser tests on desktop)
 - [ ] Validate the scorecard thresholds against real pilot deliveries
