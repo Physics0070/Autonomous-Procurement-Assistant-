@@ -1,0 +1,167 @@
+{
+  "items": 150,
+  "sample_seed": 7,
+  "methods": {
+    "llm": 150
+  },
+  "top1_all": 0.9133,
+  "top1_all_ci95": [
+    0.8574,
+    0.9487
+  ],
+  "top1_model_answered": 0.9133,
+  "top1_model_answered_ci95": [
+    0.8574,
+    0.9487
+  ],
+  "text_only_top1_same_items": 0.44,
+  "shortlist_recall": 0.8467,
+  "model_right_when_truth_shortlisted": 0.9528,
+  "by_category": {
+    "Appliances & HVAC": {
+      "mean": 1.0,
+      "size": 15
+    },
+    "Batteries, Solar & Power": {
+      "mean": 1.0,
+      "size": 13
+    },
+    "Computers & Peripherals": {
+      "mean": 0.833,
+      "size": 12
+    },
+    "Construction Materials": {
+      "mean": 1.0,
+      "size": 4
+    },
+    "Electrical & Lighting": {
+      "mean": 0.762,
+      "size": 21
+    },
+    "Hand Tools & Hardware": {
+      "mean": 1.0,
+      "size": 3
+    },
+    "Metals, Fasteners & Steel": {
+      "mean": 1.0,
+      "size": 2
+    },
+    "Networking, Telecom & AV": {
+      "mean": 0.857,
+      "size": 21
+    },
+    "PPE, Housekeeping, Lab & Food": {
+      "mean": 0.9,
+      "size": 10
+    },
+    "Paints, Chemicals & Fuels": {
+      "mean": 1.0,
+      "size": 5
+    },
+    "Plastics, Rubber, Packaging & Furniture": {
+      "mean": 1.0,
+      "size": 6
+    },
+    "Pumps, Motors, Machinery & Bearings": {
+      "mean": 1.0,
+      "size": 20
+    },
+    "Stationery, Paper & Printing": {
+      "mean": 0.889,
+      "size": 18
+    }
+  },
+  "misses": [
+    {
+      "item": "Wireless doorbell",
+      "truth": "8531",
+      "predicted": "8517",
+      "method": "llm",
+      "note": "Wireless doorbells function as communication apparatus using radio frequency signals for transmission and reception, which falls under the scope of apparatus fo"
+    },
+    {
+      "item": "Servo voltage stabilizer 10 kVA",
+      "truth": "9032",
+      "predicted": "8504",
+      "method": "llm",
+      "note": "Servo voltage stabilizers function as static converters and rely on transformer technology to regulate voltage, falling under heading 8504."
+    },
+    {
+      "item": "KVM switch 4-port",
+      "truth": "8471",
+      "predicted": "8517",
+      "method": "llm",
+      "note": "A KVM switch (Keyboard, Video, Mouse) is a computer peripheral device that allows a user to control multiple computers from one or more sets of keyboards, video"
+    },
+    {
+      "item": "Toner cartridge black laser",
+      "truth": "8443",
+      "predicted": "8473",
+      "method": "llm",
+      "note": "Toner cartridges for laser printers are considered parts and accessories suitable for use solely or principally with automatic data processing machines (printer"
+    },
+    {
+      "item": "Automatic voltage regulator 5 kVA",
+      "truth": "9032",
+      "predicted": "8504",
+      "method": "llm",
+      "note": "Automatic voltage regulators (AVRs) are primarily static converters/transformers used to regulate electrical voltage, which falls under heading 8504."
+    },
+    {
+      "item": "Highlighter yellow",
+      "truth": "9608",
+      "predicted": "3204",
+      "method": "llm",
+      "note": "Highlighter yellow refers to a fluorescent pigment or dye used in coloring, which falls under synthetic organic colouring matter."
+    },
+    {
+      "item": "Power strip with surge protection",
+      "truth": "8536",
+      "predicted": "8535",
+      "method": "llm",
+      "note": "A power strip with surge protection is an electrical apparatus designed for making connections to electrical circuits and providing protection (surge suppressio"
+    },
+    {
+      "item": "Masking tape paper 24 mm x 20 m",
+      "truth": "4811",
+      "predicted": "4823",
+      "method": "llm",
+      "note": "Masking tape made of paper is classified under heading 4823 as 'other articles of paper' because it does not fall under the specific categories of self-adhesive"
+    },
+    {
+      "item": "PVC-coated cotton hand gloves",
+      "truth": "6116",
+      "predicted": "6216",
+      "method": "llm",
+      "note": "Gloves made of textile material (cotton) that are not knitted or crocheted fall under heading 6216. While they are PVC-coated, the primary character remains a t"
+    },
+    {
+      "item": "VHF handheld radio set",
+      "truth": "8517",
+      "predicted": "8525",
+      "method": "llm",
+      "note": "VHF handheld radio sets are two-way radio communication devices that function as transmission and reception apparatus, which falls under heading 8525."
+    },
+    {
+      "item": "UV germicidal lamp 30W",
+      "truth": "8539",
+      "predicted": "9405",
+      "method": "llm",
+      "note": "UV germicidal lamps are classified as lighting fittings or luminaires under heading 9405, as they are designed to emit light (even if ultraviolet) for steriliza"
+    },
+    {
+      "item": "UTM firewall appliance",
+      "truth": "8517",
+      "predicted": "8471",
+      "method": "llm",
+      "note": "A UTM (Unified Threat Management) firewall is a network security appliance that functions as a computer system for data processing. While not in the provided sh"
+    },
+    {
+      "item": "LED bulb 15W B22",
+      "truth": "8539",
+      "predicted": "9405",
+      "method": "llm",
+      "note": "LED bulbs are classified as luminaires or lighting fittings under heading 9405 in the GST tariff."
+    }
+  ]
+}

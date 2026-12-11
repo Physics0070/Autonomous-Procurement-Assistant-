@@ -1,0 +1,29 @@
+{
+  "tune": {
+    "engine": "rapidocr",
+    "documents": 45,
+    "recall": {
+      "current (shrink; flatten photos)": {
+        "all": 0.7017,
+        "pdf_scanned": 0.7235,
+        "photo_jpg": 0.6776
+      },
+      "current + non-local-means denoise": {
+        "all": 0.6978,
+        "pdf_scanned": 0.7185,
+        "photo_jpg": 0.6749
+      },
+      "current + median 3x3": {
+        "all": 0.62,
+        "pdf_scanned": 0.6988,
+        "photo_jpg": 0.5328
+      },
+      "current + adaptive threshold": {
+        "all": 0.5512,
+        "pdf_scanned": 0.6222,
+        "photo_jpg": 0.4727
+      }
+    }
+  },
+  "chosen_on_tune": "current (shrink; flatten photos)"
+}

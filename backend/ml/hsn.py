@@ -28,7 +28,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 from scipy.sparse import hstack
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, CountVectorizer, TfidfVectorizer
 from sklearn.preprocessing import normalize
 
 DATA_DIR = Path(__file__).resolve().parent / "data" / "india"
@@ -76,6 +76,46 @@ def normalize_item(text: str) -> str:
     return _NUMBERS.sub(" ", joined)
 
 
+def _stem(word: str) -> str:
+    """Light plural folding (bars -> bar, boxes -> box), applied to items and headings alike."""
+    if len(word) > 4 and word.endswith("es") and word[-3] in "sxz":
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def _tokens(text: str) -> list[str]:
+    return [_stem(w) for w in re.findall(r"[a-z]+", text.lower()) if w not in ENGLISH_STOP_WORDS and len(w) > 1]
+
+
+class Bm25:
+    """Okapi BM25 over the heading documents (textbook k1=1.2, b=0.75; not tuned).
+
+    Added Dec 2026: on the 85 held-out items it lifts text top-1 from 54.1% to 67.1% and on the team's
+    750 items from 27.6% to 40.7%, with shortlist recall unchanged or better (ml/experiments/hsn_hybrid.py).
+    """
+
+    K1, B = 1.2, 0.75
+
+    def __init__(self, docs: list[str]):
+        self.vectorizer = CountVectorizer(analyzer=_tokens)
+        counts = self.vectorizer.fit_transform(docs).tocsr().astype(float)
+        lengths = np.asarray(counts.sum(axis=1)).ravel()
+        df = np.asarray((counts > 0).sum(axis=0)).ravel()
+        self.idf = np.log(1 + (len(docs) - df + 0.5) / (df + 0.5))
+        norm = self.K1 * (1 - self.B + self.B * lengths / lengths.mean())
+        rows = np.repeat(np.arange(counts.shape[0]), np.diff(counts.indptr))
+        counts.data = counts.data * (self.K1 + 1) / (counts.data + norm[rows])
+        self.weights = counts.tocsc()
+
+    def scores(self, query: str) -> np.ndarray:
+        q = self.vectorizer.transform([query])
+        if q.nnz == 0:
+            return np.zeros(self.weights.shape[0])
+        return np.asarray(self.weights[:, q.indices] @ (self.idf[q.indices] * q.data)).ravel()
+
+
 @dataclass
 class HsnIndex:
     headings: list[str]
@@ -83,6 +123,7 @@ class HsnIndex:
     char_vectorizer: TfidfVectorizer
     word_vectorizer: TfidfVectorizer
     heading_text: dict[str, str]
+    bm25: Optional[Bm25] = None
 
     @classmethod
     @lru_cache(maxsize=1)
@@ -99,7 +140,8 @@ class HsnIndex:
         matrix = normalize(hstack([char_vectorizer.fit_transform(docs), word_vectorizer.fit_transform(docs)]).tocsr())
         four = master[master["HSN_CD"].str.len() == 4]
         return cls(headings=docs.index.tolist(), matrix=matrix, char_vectorizer=char_vectorizer,
-                   word_vectorizer=word_vectorizer, heading_text=dict(zip(four["HSN_CD"], four["HSN_Description"])))
+                   word_vectorizer=word_vectorizer, heading_text=dict(zip(four["HSN_CD"], four["HSN_Description"])),
+                   bm25=Bm25(docs.tolist()))
 
     @property
     def heading_count(self) -> int:
@@ -111,13 +153,23 @@ class HsnIndex:
     def exists(self, heading: str) -> bool:
         return heading in self.heading_text
 
-    def suggest(self, item: str, k: int = 3) -> list[dict]:
+    def similarity(self, item: str) -> np.ndarray:
+        """Character + word TF-IDF cosine of the item with every heading (0-1)."""
         query = normalize_item(item)
         vector = normalize(hstack([self.char_vectorizer.transform([query]),
                                    self.word_vectorizer.transform([query])]).tocsr())
-        scores = (self.matrix @ vector.T).toarray().ravel()
-        return [{"heading": self.headings[i], "score": round(float(scores[i]), 4),
-                 "description": self.describe(self.headings[i])} for i in np.argsort(-scores)[:k]]
+        return (self.matrix @ vector.T).toarray().ravel()
+
+    def suggest(self, item: str, k: int = 3, ranker: str = "bm25") -> list[dict]:
+        """Top-k headings. Ranked by BM25, ties (and items with no matching word) by TF-IDF cosine;
+        ``ranker="tfidf"`` gives the ranking used before Dec 2026. ``score`` is the 0-1 TF-IDF cosine either way."""
+        cosine = self.similarity(item)
+        if ranker == "bm25" and self.bm25 is not None:
+            order = np.lexsort((-cosine, -self.bm25.scores(normalize_item(item))))[:k]
+        else:
+            order = np.argsort(-cosine, kind="stable")[:k]
+        return [{"heading": self.headings[i], "score": round(float(cosine[i]), 4),
+                 "description": self.describe(self.headings[i])} for i in order]
 
 
 @dataclass

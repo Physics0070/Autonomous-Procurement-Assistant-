@@ -1,0 +1,314 @@
+[
+  {
+    "config": "A champion: v1, shuffled CV, RF",
+    "feature_set": "v1",
+    "cv_scheme": "shuffled",
+    "model_name": "random_forest",
+    "selected": "random_forest",
+    "selected_by_cv": "random_forest",
+    "cv": {
+      "logistic_regression": {
+        "roc_auc": 0.7750229945373114,
+        "pr_auc": 0.264561994951265
+      },
+      "random_forest": {
+        "roc_auc": 0.8833512985078901,
+        "pr_auc": 0.5127150044142836
+      },
+      "hist_gradient_boosting": {
+        "roc_auc": 0.8760911529955301,
+        "pr_auc": 0.4915245376298351
+      }
+    },
+    "threshold": 0.24984763734360727,
+    "test": {
+      "roc_auc": 0.8305527894836799,
+      "pr_auc": 0.32884405125543437,
+      "precision_late": 0.35254691689008044,
+      "recall_late": 0.7387640449438202,
+      "brier": 0.09860490509612858
+    },
+    "test_roc_ci": [
+      0.8138872061632504,
+      0.8482629808097932
+    ],
+    "test_pr_ci": [
+      0.2975776893661315,
+      0.3731260011823667
+    ],
+    "external": {
+      "roc_auc": 0.7998642439431913,
+      "pr_auc": 0.1901408767961191,
+      "recall_late": 0.02631578947368421
+    },
+    "app_like_roc_auc": 0.8220770604811596,
+    "app_like_external_roc_auc": 0.8651924951267057,
+    "seconds": 20.5
+  },
+  {
+    "config": "B v1, temporal CV",
+    "feature_set": "v1",
+    "selected": "logistic_regression",
+    "selected_by_cv": "logistic_regression",
+    "cv": {
+      "logistic_regression": {
+        "roc_auc": 0.6255759739805232,
+        "pr_auc": 0.24702670630330292
+      },
+      "random_forest": {
+        "roc_auc": 0.5739966767999586,
+        "pr_auc": 0.19959617281758504
+      },
+      "hist_gradient_boosting": {
+        "roc_auc": 0.46722516576818124,
+        "pr_auc": 0.17089118609650056
+      }
+    },
+    "threshold": 0.15747452482010818,
+    "test": {
+      "roc_auc": 0.8079070018119197,
+      "pr_auc": 0.2945067355208241,
+      "precision_late": 0.3038095238095238,
+      "recall_late": 0.8960674157303371,
+      "brier": 0.10842160703029012
+    },
+    "test_roc_ci": [
+      0.7907277043181311,
+      0.8252898666664659
+    ],
+    "test_pr_ci": [
+      0.2644477640823142,
+      0.3351304820359825
+    ],
+    "external": {
+      "roc_auc": 0.8624338624338624,
+      "pr_auc": 0.08762827289599498,
+      "recall_late": 0.02631578947368421
+    },
+    "app_like_roc_auc": 0.8057986562023601,
+    "app_like_external_roc_auc": 0.8909774436090224,
+    "seconds": 8.6
+  },
+  {
+    "config": "C v2 currency-free, temporal",
+    "feature_set": "v2",
+    "selected": "logistic_regression",
+    "selected_by_cv": "logistic_regression",
+    "cv": {
+      "logistic_regression": {
+        "roc_auc": 0.6258720909809834,
+        "pr_auc": 0.24678899521902667
+      },
+      "random_forest": {
+        "roc_auc": 0.568507710259665,
+        "pr_auc": 0.19503116102752593
+      },
+      "hist_gradient_boosting": {
+        "roc_auc": 0.4573071440313075,
+        "pr_auc": 0.16344049187269494
+      }
+    },
+    "threshold": 0.14864936572801285,
+    "test": {
+      "roc_auc": 0.8071652953223728,
+      "pr_auc": 0.2939486627180634,
+      "precision_late": 0.2995475113122172,
+      "recall_late": 0.9297752808988764,
+      "brier": 0.10852549697282103
+    },
+    "test_roc_ci": [
+      0.7898499636553326,
+      0.8246343651147084
+    ],
+    "test_pr_ci": [
+      0.2643293598735286,
+      0.33317687188595385
+    ],
+    "external": {
+      "roc_auc": 0.8483883319409635,
+      "pr_auc": 0.08525329845076586,
+      "recall_late": 0.34210526315789475
+    },
+    "app_like_roc_auc": 0.802675276279251,
+    "app_like_external_roc_auc": 0.8504594820384295,
+    "seconds": 8.6
+  },
+  {
+    "config": "D v3 + history features, temporal",
+    "feature_set": "v3",
+    "selected": "logistic_regression",
+    "selected_by_cv": "logistic_regression",
+    "cv": {
+      "logistic_regression": {
+        "roc_auc": 0.6282384285156901,
+        "pr_auc": 0.24633461386051278
+      },
+      "random_forest": {
+        "roc_auc": 0.5796382278964555,
+        "pr_auc": 0.20828557861718922
+      },
+      "hist_gradient_boosting": {
+        "roc_auc": 0.495739891188873,
+        "pr_auc": 0.17332902690677385
+      }
+    },
+    "threshold": 0.15042640297869575,
+    "test": {
+      "roc_auc": 0.8103258888928813,
+      "pr_auc": 0.3073863049343425,
+      "precision_late": 0.30409914204003813,
+      "recall_late": 0.8960674157303371,
+      "brier": 0.10555026705199186
+    },
+    "test_roc_ci": [
+      0.7922854278102086,
+      0.8271757089403886
+    ],
+    "test_pr_ci": [
+      0.27459967377549616,
+      0.3499264208657343
+    ],
+    "external": {
+      "roc_auc": 0.8225946811473127,
+      "pr_auc": 0.07398668130553411,
+      "recall_late": 0.02631578947368421
+    },
+    "app_like_roc_auc": 0.8047143275108946,
+    "app_like_external_roc_auc": 0.8231168198273462,
+    "seconds": 10.4
+  },
+  {
+    "config": "E v3 no categories, temporal",
+    "feature_set": "v3_nocat",
+    "selected": "logistic_regression",
+    "selected_by_cv": "logistic_regression",
+    "cv": {
+      "logistic_regression": {
+        "roc_auc": 0.6605014672236305,
+        "pr_auc": 0.24587353732898287
+      },
+      "random_forest": {
+        "roc_auc": 0.5929926554095167,
+        "pr_auc": 0.2071076382298979
+      },
+      "hist_gradient_boosting": {
+        "roc_auc": 0.47660958084850896,
+        "pr_auc": 0.170813747342717
+      }
+    },
+    "threshold": 0.13135627756653054,
+    "test": {
+      "roc_auc": 0.8091427515514242,
+      "pr_auc": 0.3101224731493401,
+      "precision_late": 0.3070259865255053,
+      "recall_late": 0.8960674157303371,
+      "brier": 0.10198781975811529
+    },
+    "test_roc_ci": [
+      0.7917955617159208,
+      0.8258673761655427
+    ],
+    "test_pr_ci": [
+      0.27558796330446605,
+      0.35459117771132137
+    ],
+    "external": {
+      "roc_auc": 0.8523739905318853,
+      "pr_auc": 0.09362622487983475,
+      "recall_late": 0.02631578947368421
+    },
+    "app_like_roc_auc": 0.8091427515514242,
+    "app_like_external_roc_auc": 0.8523739905318853,
+    "seconds": 9.7
+  },
+  {
+    "config": "F v3, temporal, RF forced",
+    "feature_set": "v3",
+    "model_name": "random_forest",
+    "selected": "random_forest",
+    "selected_by_cv": "logistic_regression",
+    "cv": {
+      "logistic_regression": {
+        "roc_auc": 0.6282384285156901,
+        "pr_auc": 0.24633461386051278
+      },
+      "random_forest": {
+        "roc_auc": 0.5796382278964555,
+        "pr_auc": 0.20828557861718922
+      },
+      "hist_gradient_boosting": {
+        "roc_auc": 0.495739891188873,
+        "pr_auc": 0.17332902690677385
+      }
+    },
+    "threshold": 0.13915689351583665,
+    "test": {
+      "roc_auc": 0.8314414257189932,
+      "pr_auc": 0.3909319541941925,
+      "precision_late": 0.16906130268199235,
+      "recall_late": 0.9915730337078652,
+      "brier": 0.10933882161242214
+    },
+    "test_roc_ci": [
+      0.8136112309606057,
+      0.8492118592855898
+    ],
+    "test_pr_ci": [
+      0.34651526580376657,
+      0.44739852062441204
+    ],
+    "external": {
+      "roc_auc": 0.795922096908939,
+      "pr_auc": 0.08095330497558294,
+      "recall_late": 0.9210526315789473
+    },
+    "app_like_roc_auc": 0.8214245384224493,
+    "app_like_external_roc_auc": 0.8074091478696742,
+    "seconds": 23.2
+  },
+  {
+    "config": "G v3_nocat, temporal, RF forced",
+    "feature_set": "v3_nocat",
+    "model_name": "random_forest",
+    "selected": "random_forest",
+    "selected_by_cv": "logistic_regression",
+    "cv": {
+      "logistic_regression": {
+        "roc_auc": 0.6605014672236305,
+        "pr_auc": 0.24587353732898287
+      },
+      "random_forest": {
+        "roc_auc": 0.5929926554095167,
+        "pr_auc": 0.2071076382298979
+      },
+      "hist_gradient_boosting": {
+        "roc_auc": 0.47660958084850896,
+        "pr_auc": 0.170813747342717
+      }
+    },
+    "threshold": 0.13938910083776046,
+    "test": {
+      "roc_auc": 0.8217857674480677,
+      "pr_auc": 0.3549124359613601,
+      "precision_late": 0.2010250569476082,
+      "recall_late": 0.9915730337078652,
+      "brier": 0.10939864795328336
+    },
+    "test_roc_ci": [
+      0.8030641182345617,
+      0.8392982677750663
+    ],
+    "test_pr_ci": [
+      0.314669563365908,
+      0.40808723635835764
+    ],
+    "external": {
+      "roc_auc": 0.8154935950988582,
+      "pr_auc": 0.08132238077678983,
+      "recall_late": 0.9210526315789473
+    },
+    "app_like_roc_auc": 0.8217857674480677,
+    "app_like_external_roc_auc": 0.8154935950988582,
+    "seconds": 19.8
+  }
+]

@@ -1,0 +1,132 @@
+{
+  "rule": "all four checks on the mean of three seeds",
+  "mean": {
+    "champion (v1, shuffled-CV calibration, segment budgets)": {
+      "validation_pr_auc": 0.4987,
+      "roc_auc": 0.8314,
+      "pr_auc": 0.3314,
+      "ece": 0.0234,
+      "brier": 0.0986,
+      "precision": 0.324,
+      "recall": 0.6405,
+      "external_recall": 0.4737,
+      "ms_per_order": 0.1995
+    },
+    "F recalibrated (v3, shuffled-CV calibration, segment budgets)": {
+      "validation_pr_auc": 0.5251,
+      "roc_auc": 0.8327,
+      "pr_auc": 0.3873,
+      "ece": 0.0309,
+      "brier": 0.1005,
+      "precision": 0.3788,
+      "recall": 0.4045,
+      "external_recall": 0.0526,
+      "ms_per_order": 0.1885
+    }
+  },
+  "checks": {
+    "validation PR-AUC higher": true,
+    "test ROC-AUC within -0.01": true,
+    "test ECE within +0.005": false,
+    "latency within +20%": true
+  },
+  "passes": false,
+  "pr_auc_change_ci95_per_seed": [
+    [
+      0.0169,
+      0.0905
+    ],
+    [
+      0.0228,
+      0.0948
+    ],
+    [
+      0.019,
+      0.0925
+    ]
+  ],
+  "runs": {
+    "champion (v1, shuffled-CV calibration, segment budgets)": [
+      {
+        "seed": 42,
+        "validation_pr_auc": 0.4994,
+        "roc_auc": 0.832,
+        "pr_auc": 0.3344,
+        "ece": 0.0236,
+        "brier": 0.0985,
+        "precision": 0.3197,
+        "recall": 0.6152,
+        "external_recall": 0.4737,
+        "external_late_caught": "18/38",
+        "ms_per_order": 0.2147
+      },
+      {
+        "seed": 117,
+        "validation_pr_auc": 0.4962,
+        "roc_auc": 0.8315,
+        "pr_auc": 0.3306,
+        "ece": 0.0228,
+        "brier": 0.0986,
+        "precision": 0.3267,
+        "recall": 0.6489,
+        "external_recall": 0.4737,
+        "external_late_caught": "18/38",
+        "ms_per_order": 0.1901
+      },
+      {
+        "seed": 2026,
+        "validation_pr_auc": 0.5005,
+        "roc_auc": 0.8306,
+        "pr_auc": 0.3292,
+        "ece": 0.0238,
+        "brier": 0.0988,
+        "precision": 0.3255,
+        "recall": 0.6573,
+        "external_recall": 0.4737,
+        "external_late_caught": "18/38",
+        "ms_per_order": 0.1936
+      }
+    ],
+    "F recalibrated (v3, shuffled-CV calibration, segment budgets)": [
+      {
+        "seed": 42,
+        "validation_pr_auc": 0.529,
+        "roc_auc": 0.8335,
+        "pr_auc": 0.3878,
+        "ece": 0.0278,
+        "brier": 0.1001,
+        "precision": 0.375,
+        "recall": 0.4298,
+        "external_recall": 0.0526,
+        "external_late_caught": "2/38",
+        "ms_per_order": 0.1786
+      },
+      {
+        "seed": 117,
+        "validation_pr_auc": 0.519,
+        "roc_auc": 0.8328,
+        "pr_auc": 0.3895,
+        "ece": 0.0317,
+        "brier": 0.1004,
+        "precision": 0.3774,
+        "recall": 0.3933,
+        "external_recall": 0.0526,
+        "external_late_caught": "2/38",
+        "ms_per_order": 0.1854
+      },
+      {
+        "seed": 2026,
+        "validation_pr_auc": 0.5272,
+        "roc_auc": 0.8318,
+        "pr_auc": 0.3847,
+        "ece": 0.0331,
+        "brier": 0.101,
+        "precision": 0.384,
+        "recall": 0.3904,
+        "external_recall": 0.0526,
+        "external_late_caught": "2/38",
+        "ms_per_order": 0.2016
+      }
+    ]
+  }
+}

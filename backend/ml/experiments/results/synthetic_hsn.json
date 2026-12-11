@@ -1,0 +1,125 @@
+{
+  "synthetic_rows": 24000,
+  "removed_exact_overlap": 154,
+  "synthetic_headings": 411,
+  "headings_covered_by_test_85": 0.7176470588235294,
+  "headings_covered_by_labelled_750": 0.872,
+  "sets": {
+    "test_85": {
+      "bm25_shipped": {
+        "at1": 0.6706,
+        "at5": 0.8941,
+        "at30": 0.9882
+      },
+      "bm25_plus_synthetic_docs": {
+        "at1": 0.6824,
+        "at5": 0.8941,
+        "at30": 0.9765,
+        "top1_change_ci95": [
+          -0.0824,
+          0.1059
+        ],
+        "fixed": 9,
+        "broken": 8
+      },
+      "closest_synthetic_example_first": {
+        "at1": 0.2471,
+        "at5": 0.9294,
+        "at30": 0.9882,
+        "top1_change_ci95": [
+          -0.5647,
+          -0.2938
+        ],
+        "fixed": 8,
+        "broken": 44
+      }
+    },
+    "labelled_750 (leaky)": {
+      "bm25_shipped": {
+        "at1": 0.408,
+        "at5": 0.668,
+        "at30": 0.8333
+      },
+      "bm25_plus_synthetic_docs": {
+        "at1": 0.5773,
+        "at5": 0.7827,
+        "at30": 0.896,
+        "top1_change_ci95": [
+          0.1293,
+          0.2067
+        ],
+        "fixed": 180,
+        "broken": 53
+      },
+      "closest_synthetic_example_first": {
+        "at1": 0.3773,
+        "at5": 0.784,
+        "at30": 0.9013,
+        "top1_change_ci95": [
+          -0.076,
+          0.02
+        ],
+        "fixed": 168,
+        "broken": 191
+      }
+    },
+    "labelled_unseen_by_generator_312": {
+      "bm25_shipped": {
+        "at1": 0.4263,
+        "at5": 0.6571,
+        "at30": 0.8365
+      },
+      "bm25_plus_synthetic_docs": {
+        "at1": 0.4263,
+        "at5": 0.6827,
+        "at30": 0.859,
+        "top1_change_ci95": [
+          -0.0513,
+          0.0482
+        ],
+        "fixed": 31,
+        "broken": 31
+      },
+      "closest_synthetic_example_first": {
+        "at1": 0.2212,
+        "at5": 0.6731,
+        "at30": 0.8622,
+        "top1_change_ci95": [
+          -0.266,
+          -0.141
+        ],
+        "fixed": 25,
+        "broken": 89
+      }
+    },
+    "labelled_generator_test_153": {
+      "bm25_shipped": {
+        "at1": 0.366,
+        "at5": 0.634,
+        "at30": 0.8497
+      },
+      "bm25_plus_synthetic_docs": {
+        "at1": 0.3922,
+        "at5": 0.6667,
+        "at30": 0.8497,
+        "top1_change_ci95": [
+          -0.0392,
+          0.098
+        ],
+        "fixed": 18,
+        "broken": 14
+      },
+      "closest_synthetic_example_first": {
+        "at1": 0.1699,
+        "at5": 0.6405,
+        "at30": 0.8562,
+        "top1_change_ci95": [
+          -0.2745,
+          -0.1046
+        ],
+        "fixed": 13,
+        "broken": 43
+      }
+    }
+  }
+}

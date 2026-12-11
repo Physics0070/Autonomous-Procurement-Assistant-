@@ -78,3 +78,39 @@ interactive flat panel as 8528 rather than 8524).
 This set is harder than the 85-item benchmark above (text matching 27.6% against 54.1%; weakest categories: Computers 3%,
 Batteries 16%). The 98.8% above is on easier items, so **94% is the better estimate for a broad range of goods**; with 100
 items the uncertainty is about +/- 5 points. The closest labelled item is used only when no model answers.
+
+## Third change: BM25 ranking of the shortlist (4 Dec 2026)
+
+`python -m ml.experiments.hsn_hybrid` (results in `ml/experiments/results/hsn_hybrid.json`). The shortlist is now
+ranked by Okapi BM25 over the same heading documents (textbook k1 = 1.2, b = 0.75, light plural folding), with the
+TF-IDF cosine breaking ties. The variant was chosen on the **29 dev items only** (BM25 55.2% top-1 against TF-IDF
+37.9% and reciprocal-rank fusion 48.3%); the held-out sets were then scored once.
+
+| Set | Ranker | Top-1 | Top-3 | Top-5 | Recall@10 | Recall@30 |
+|---|---|---:|---:|---:|---:|---:|
+| 85 test items | TF-IDF (before) | 54.1% | 68.2% | 77.6% | 88.2% | 97.6% |
+| 85 test items | **BM25** | **67.1%** | **81.2%** | **89.4%** | **95.3%** | **98.8%** |
+| 750 labelled items | TF-IDF (before) | 27.6% | 45.1% | 55.2% | 66.4% | 79.6% |
+| 750 labelled items | **BM25** | **40.8%** | **58.3%** | **66.8%** | **74.8%** | **83.3%** |
+
+Top-1 gain, paired bootstrap (1,000 resamples): +12.9 points on the 85 items (95% CI +3.5 to +21.2; 14 fixed,
+3 broken) and +13.2 points on the 750 items (95% CI +10.4 to +16.3; 119 fixed, 20 broken). Latency is unchanged at about
+8 ms per item. The model stage was **not** re-run (it needs paced provider calls); it reads the same 30-candidate
+shortlist, which now contains the right heading more often, so its accuracy above is expected to hold, not measured
+to rise. Dense embeddings were not tried: no embedding model is installed and none was downloaded.
+
+## Fourth check: the model on the 750-item set with the BM25 shortlist (11 Dec 2026)
+
+150 random items of `hsn_labelled.csv` (seed 7), the app's `classify_hsn` with the configured "hsn" model chain, labelled
+examples switched off (the example pool is this same set). Script: `ml/experiments/hsn_llm_750.py`.
+
+| Measure | Result |
+|---|---:|
+| Heading top-1 with the model | **91.3%** (95% CI 85.7 to 94.9%) |
+| Answered by the model | 150 of 150 |
+| Text matching alone, same items | 44.0% |
+| Right heading inside the 30-item shortlist | 84.7% |
+| Model right when the heading is in the shortlist | 95.3% |
+
+This replaces the 94% on 100 items (20 Nov, older shortlist, sample not saved); the two agree within their uncertainty.
+The main remaining loss is the shortlist: when the right heading is not among the 30 candidates, the model is usually wrong.

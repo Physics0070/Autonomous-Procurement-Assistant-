@@ -118,7 +118,9 @@ async def test_malformed_tool_arguments_do_not_crash():
 @pytest.mark.parametrize("status,phrase", [
     (429, "rate limit"), (401, "rejected the API key"), (402, "credits"), (503, "unavailable"),
 ])
-async def test_http_failures_become_explained_failures(status, phrase):
+async def test_http_failures_become_explained_failures(status, phrase, monkeypatch):
+    monkeypatch.setattr("app.integrations.ai.openai_compatible.RETRY_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr("app.integrations.ai.openai_compatible.RATE_LIMIT_BACKOFF_SECONDS", 0)
     provider, _ = _provider(lambda r: httpx.Response(status, json={"error": {"message": "nope"}}))
     response = await provider.generate("hello")
     assert response.ok is False
@@ -145,11 +147,53 @@ async def test_a_temporary_outage_is_retried_once(monkeypatch):
     assert response.ok and len(captured) == 2
 
 
-async def test_a_persistent_outage_gives_up_after_one_retry(monkeypatch):
+async def test_a_persistent_outage_gives_up_after_two_retries(monkeypatch):
     monkeypatch.setattr("app.integrations.ai.openai_compatible.RETRY_BACKOFF_SECONDS", 0)
     provider, captured = _provider(lambda r: httpx.Response(503, json={"error": {"message": "down"}}))
     response = await provider.generate("hello")
-    assert response.ok is False and "unavailable" in response.error and len(captured) == 2
+    assert response.ok is False and "unavailable" in response.error and len(captured) == 3
+
+
+async def test_an_outage_that_clears_on_the_second_retry_succeeds(monkeypatch):
+    """Measured 10 Dec: Gemini image reads often failed twice in a row, then answered."""
+    monkeypatch.setattr("app.integrations.ai.openai_compatible.RETRY_BACKOFF_SECONDS", 0)
+    replies = iter([httpx.Response(503, json={"error": {"message": "high demand"}}),
+                    httpx.Response(503, json={"error": {"message": "high demand"}}),
+                    httpx.Response(200, json=_completion("OK"))])
+    provider, captured = _provider(lambda r: next(replies))
+    response = await provider.read_image("read", [b"\xff\xd8\xff fake jpeg"])
+    assert response.ok and len(captured) == 3
+
+
+async def test_a_rate_limit_without_retry_after_is_retried(monkeypatch):
+    """Gemini's OpenAI-compatible endpoint sends no Retry-After header; a short pause usually clears it."""
+    monkeypatch.setattr("app.integrations.ai.openai_compatible.RATE_LIMIT_BACKOFF_SECONDS", 0)
+    replies = iter([httpx.Response(429, json={"error": {"message": "Resource has been exhausted"}}),
+                    httpx.Response(200, json=_completion("OK"))])
+    provider, captured = _provider(lambda r: next(replies))
+    response = await provider.generate("hello")
+    assert response.ok and len(captured) == 2
+
+
+async def test_a_daily_quota_is_not_retried():
+    """A per-day limit does not clear in seconds: fail at once so the next vendor in the chain can answer."""
+    provider, captured = _provider(lambda r: httpx.Response(
+        429, json={"error": {"message": "Rate limit reached on tokens per day (TPD). Please try again in 2h3m."}}))
+    response = await provider.generate("hello")
+    assert response.ok is False and len(captured) == 1
+
+
+@pytest.mark.parametrize("body,expected", [
+    ({"error": {"details": [{"retryDelay": "23s"}]}}, 23.0),  # Gemini
+    ({"error": {"message": "Please try again in 7.5s."}}, 7.5),  # Groq, per minute
+    ({"error": {"message": "Please try again in 1m2s."}}, None),  # 62 s: too long to wait inside a request
+    ({"error": {"message": "slow down"}}, "default"),  # no hint: the default pause
+])
+def test_rate_limit_waits_come_from_the_error_text(body, expected):
+    from app.integrations.ai import openai_compatible as oc
+
+    want = oc.RATE_LIMIT_BACKOFF_SECONDS if expected == "default" else expected
+    assert oc._retry_wait(httpx.Response(429, json=body)) == want
 
 
 async def test_an_error_inside_a_200_response_is_a_failure():

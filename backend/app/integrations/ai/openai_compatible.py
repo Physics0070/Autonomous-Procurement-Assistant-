@@ -11,6 +11,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Optional, Sequence
 
@@ -114,21 +115,22 @@ class OpenAICompatibleProvider(AIProvider):
     async def _post(self, payload: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[str], int]:
         """Returns (body, error, status). Never raises for transport problems."""
         try:
-            async with self._client() as client:
-                for attempt in range(2):
+            for attempt in range(MAX_ATTEMPTS):
+                async with self._client() as client:
                     response = await client.post(
                         f"{self.base_url}/chat/completions",
                         json=payload,
                         headers=self._headers(),
                         timeout=self.timeout,
                     )
-                    # One retry for what clears by itself: a rate limit that says when to come back
-                    # (Groq's free tier: 8k tokens/min) and a brief provider outage (Gemini 503 bursts).
-                    # Anything else, or a long wait, fails as before.
-                    wait = _retry_wait(response) if attempt == 0 else None
-                    if wait is None:
-                        break
-                    await asyncio.sleep(wait)
+                # Retries only for what clears by itself: a short rate limit (Groq's free tier: 8k tokens/min,
+                # Gemini's per-minute quota) and a brief provider outage (Gemini 503 bursts). Measured 10 Dec: most
+                # Gemini image reads failed with one retry. Daily quotas and long waits fail at once, so a fallback
+                # vendor can take over. The wait happens outside the call cap, so other calls are not held up.
+                wait = _retry_wait(response, attempt) if attempt < MAX_ATTEMPTS - 1 else None
+                if wait is None:
+                    break
+                await asyncio.sleep(wait)
         except httpx.TimeoutException:
             return None, f"{self.name} request timed out after {self.timeout:.0f}s", 0
         except httpx.HTTPError as exc:
@@ -310,20 +312,42 @@ class OpenAICompatibleProvider(AIProvider):
 
 _POOLS: dict[tuple[int, str], httpx.AsyncClient] = {}
 _GATES: dict[int, asyncio.Semaphore] = {}  # per event loop: at most AI_MAX_CONCURRENT_CALLS calls in flight
+MAX_ATTEMPTS = 3  # the first call and up to two retries
 MAX_RETRY_AFTER_SECONDS = 30.0
-RETRY_BACKOFF_SECONDS = 2.0
+RETRY_BACKOFF_SECONDS = 2.0  # outages: 2 s, then 6 s
+RATE_LIMIT_BACKOFF_SECONDS = 5.0  # a rate limit that gives no wait: 5 s, then 10 s
+_WAIT_HINTS = (
+    re.compile(r'"?retry_?delay"?\s*[:=]\s*"?(\d+(?:\.\d+)?)s', re.I),  # Gemini: "retryDelay": "23s"
+    re.compile(r"try again in\s+(?:(\d+)m)?\s*(\d+(?:\.\d+)?)s", re.I),  # Groq: "Please try again in 7.5s" / "1m2s"
+)
 
 
-def _retry_wait(response: httpx.Response) -> Optional[float]:
-    """Seconds to wait before one retry, or None when this response should not be retried."""
+def _wait_hint(response: httpx.Response) -> Optional[float]:
+    """The wait the provider asks for, from the Retry-After header or the error text."""
+    try:
+        return float(response.headers.get("retry-after", ""))
+    except ValueError:
+        pass
+    text = response.text or ""
+    if re.search(r"try again in\s+\d+h|per[- ]day|daily", text, re.I):
+        return float("inf")  # a daily quota does not clear in seconds
+    match = _WAIT_HINTS[0].search(text)
+    if match:
+        return float(match.group(1))
+    match = _WAIT_HINTS[1].search(text)
+    if match:
+        return 60 * float(match.group(1) or 0) + float(match.group(2))
+    return None
+
+
+def _retry_wait(response: httpx.Response, attempt: int = 0) -> Optional[float]:
+    """Seconds to wait before retry number `attempt + 1`, or None when this response should not be retried."""
     if response.status_code in (502, 503, 504):
-        return RETRY_BACKOFF_SECONDS
+        return RETRY_BACKOFF_SECONDS * 3 ** attempt
     if response.status_code != 429:
         return None
-    try:
-        seconds = float(response.headers.get("retry-after", ""))
-    except ValueError:
-        return None
+    hint = _wait_hint(response)
+    seconds = RATE_LIMIT_BACKOFF_SECONDS * (attempt + 1) if hint is None else hint
     return seconds if 0 <= seconds <= MAX_RETRY_AFTER_SECONDS else None
 
 

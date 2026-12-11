@@ -28,6 +28,13 @@ import pytest  # noqa: E402
 TEST_DB = "procurement_assistant_test"
 
 
+@pytest.fixture(autouse=True)
+def _no_retry_pauses(monkeypatch):
+    """Provider retries pause for seconds in real use; tests that simulate a rate limit or an outage should not."""
+    monkeypatch.setattr("app.integrations.ai.openai_compatible.RETRY_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr("app.integrations.ai.openai_compatible.RATE_LIMIT_BACKOFF_SECONDS", 0)
+
+
 @pytest.fixture
 async def db():
     from app.core import database

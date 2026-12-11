@@ -212,3 +212,22 @@ Updated after every task. ✅ done · 🔄 in progress · ⬜ not started · ⚠
 | T2 | Browser tests | ✅ | Playwright, 6 passed against own backend and `procurement_assistant_e2e`; found and fixed the comparison page hiding refused-award reasons |
 | T3 | OCR clean-up for photos and scans | ✅ | figure recall tune 78.9% → 80.1% (photos 72.8 → 75.4), locked 82.5% → 84.4% (photos 65.1 → 69.0); handwriting not measured; Tesseract not installed |
 | T4 | Regression | ✅ | complete backend suite alone 8,587 passed, 60 skipped, 0 failed; tsc clean; vite build ok |
+| C1 | Council: can the ML numbers be improved with the two master prompts? | ✅ | 5 advisors + 3 peer reviews; verdict: partly — trimmed Prompt 1 only (temporal CV, HSN hybrid, scan preprocessing); synthetic data not for headline metrics; `council-report-2026-12-04.html`, `council-transcript-2026-12-04.md` |
+| C2 | ML betterment plan | ✅ | `docs/ML_IMPROVEMENT_PLAN.md`: 10 phases (core 0–4 ≈1 week, extended 5–9), gates, team split; found INR-vs-USD feature mismatch in `app/services/analytics/reliability_ml.py:51` (fix = Phase 2) |
+| M0 | Phase 0: freeze baseline | ✅ | tag `baseline-2026-12-04`, artifacts copied, hashes; all numbers reproduced except shipment WAPE 21.4 (not 21.0) and extraction 98.0 (not 98.1); `docs/ML_BASELINE.md` |
+| M1 | Phase 1: time-ordered CV | ✅ | shipped RF scores ROC-AUC 0.44 / 0.59 / 0.69 on 2010–13 blocks vs shuffled 0.883; temporal selection (LR, 0.808) rejected; check printed in the evaluation report |
+| M2 | Phase 2: INR vs USD fix | ✅ fixed | orders converted to the model currency; same order in INR/USD → same risk (test) |
+| M3 | Phase 3: segment alert budgets | ✅ | external recall 0 → 18/38 (P 14.6%); overall P 35.8 → 32.0%, R 55.3 → 61.5%; AUC/Brier unchanged |
+| M4 | Phase 4: HSN BM25 shortlist | ✅ improved | top-1 54.1 → 67.1% (85 test), 27.6 → 40.8% (750; CI +10.4 to +16.3); Recall@30 79.6 → 83.3%; model stage not rerun |
+| M5 | Phase 5: OCR denoise / adaptive threshold | ❌ rejected | all lower figure recall on tune (70.2% current vs 69.8 / 62.0 / 55.1); locked not opened |
+| M6 | Phase 6: extra history features (candidate F) | ❌ rejected | PR-AUC 0.391 but ECE 0.083 vs 0.024; documented, not shipped |
+| M7 | Phase 7: TSB / tuned Croston | ❌ no gain | app WAPE unchanged 29.8 / 54.8 / 30.7 / 21.4% |
+| M8 | Phase 8: synthetic data audit | ✅ | no own-outcome leakage; root CSVs are copies of committed data; augmentation not run (no shared suppliers/dates) |
+| M9 | Phase 9: real Indian data | ⚠️ waiting on team | 30–50 real quotations, 20+ handwritten, real SME POs with delivery dates |
+| M10 | Ledger, addendum, regression | ✅ | `backend/ml/experiments/LEDGER.md`, `docs/ML_ADDENDUM_2026-12.md`; full backend suite 8,602 passed, 60 skipped, 0 failed |
+| M11 | Do the team's synthetic datasets improve the scores? | ❌ no | risk ROC-AUC 0.830 → 0.819–0.830 (no CI above 0); HSN on unseen items 42.6% → 42.6%; 750-set 40.8 → 57.7% is leakage (generator copied 434 items); price mixes within noise; forecasting/OCR unaffected; addendum §7 |
+| M12 | Would a model trained from scratch on synthetic data only work on real data? | ❌ no | real 2014–15 test: RF 0.830 → 0.769–0.788 (all CIs below 0); LR 0.808 → 0.351–0.505 (worse than chance); `ml/experiments/synthetic_only.py`, ledger row 17 |
+| M13 | Vision reader: Gemini 3.1 Flash-Lite (current) vs Gemini 3.5 Flash on 6 photographed real quotations (2 handwritten), 2 runs each | ⚠️ inconclusive | free tier failed most calls (Flash-Lite answered 1/12 "unavailable", 3.5 Flash 7/12 "rate limit"); every reading that came back was 100% right, incl. both handwritten slips (3.5 Flash 9/9 fields); answers read by Claude, scratchpad only, nothing changed in the app |
+| M14 | Retry rate-limited / unavailable AI calls | ✅ | up to 2 retries; wait read from the error text when no Retry-After header; daily quotas fail at once so the next vendor answers; pause held outside the call cap; 7 new tests; full suite 8,609 passed, 60 skipped, 0 failed |
+| M15 | Recalibrate candidate F (v3 RF) with the champion recipe | ❌ rejected | val PR-AUC 0.499 → 0.525, test PR-AUC 0.331 → 0.387, ROC 0.833; ECE 0.0309 > limit 0.0284; external vendors caught 47% → 5%; ledger row 18 |
+| M16 | HSN with the model on the 750-item set (BM25 shortlist) | ✅ re-measured | 150 random items: top-1 91.3% (CI 85.7–94.9), all model-answered; text-only 44.0%; ledger row 20 |

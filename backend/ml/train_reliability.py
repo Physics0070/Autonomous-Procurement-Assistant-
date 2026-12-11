@@ -39,6 +39,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from ml.features import (
     CATEGORICAL_FEATURES,
+    EXTRA_NUMERIC_FEATURES,
     FEATURE_COLUMNS,
     KNOWLEDGE_GAP_DAYS,
     NUMERIC_FEATURES,
@@ -46,6 +47,7 @@ from ml.features import (
     build_training_frame,
 )
 from ml.scms import DATASET_SHA256, load_scms, scms_orders
+from ml.temporal import ScoreCalibrator, TimeCalibratedClassifier, expanding_window_folds
 
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent / "artifacts"
 MODEL_FILE = "reliability_model.joblib"
@@ -61,14 +63,29 @@ class TrainingResult:
     report_markdown: str
 
 
-def _candidates(random_state: int) -> dict[str, Pipeline]:
+FEATURE_SETS = {
+    # The Sep 2026 model: absolute order value and quantity (currency-dependent) plus categories.
+    "v1": (NUMERIC_FEATURES, CATEGORICAL_FEATURES),
+    # Currency-free: the order compared with the supplier's own earlier orders, not its absolute size.
+    "v2": ([f for f in NUMERIC_FEATURES if f not in ("log_order_value", "log_quantity")]
+           + ["log_value_vs_supplier", "log_quantity_vs_supplier"], CATEGORICAL_FEATURES),
+    # v2 plus the extra point-in-time history features.
+    "v3": ([f for f in NUMERIC_FEATURES if f not in ("log_order_value", "log_quantity")]
+           + EXTRA_NUMERIC_FEATURES, CATEGORICAL_FEATURES),
+    # v3 without shipment mode and fulfilment, which the app rarely knows for an Indian PO.
+    "v3_nocat": ([f for f in NUMERIC_FEATURES if f not in ("log_order_value", "log_quantity")]
+                 + EXTRA_NUMERIC_FEATURES, []),
+}
+
+
+def _candidates(random_state: int, numeric: list[str] = NUMERIC_FEATURES,
+                categorical: list[str] = CATEGORICAL_FEATURES) -> dict[str, Pipeline]:
     def pipeline(classifier) -> Pipeline:
         preprocess = ColumnTransformer([
             ("numeric", Pipeline([("impute", SimpleImputer(strategy="median")),
-                                  ("scale", StandardScaler())]), NUMERIC_FEATURES),
-            ("categorical", OneHotEncoder(handle_unknown="ignore", sparse_output=False),
-             CATEGORICAL_FEATURES),
-        ])
+                                  ("scale", StandardScaler())]), numeric),
+        ] + ([("categorical", OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+               categorical)] if categorical else []))
         return Pipeline([("preprocess", preprocess), ("classifier", classifier)])
 
     return {
@@ -95,6 +112,27 @@ def _best_fbeta_threshold(y_true: np.ndarray, scores: np.ndarray, beta: float = 
         fbeta = np.nan_to_num((1 + b2) * precision[:-1] * recall[:-1]
                               / (b2 * precision[:-1] + recall[:-1]))
     return float(thresholds[int(np.argmax(fbeta))])
+
+
+# Operating point (Dec 2026): the most late orders caught while raising at most this many
+# needless warnings per order on the time-ordered validation rows (10 per 100 orders). Chosen
+# before looking at the test period; the F1 threshold is still recorded for comparison.
+ALERT_BUDGET = 0.10
+MIN_SEGMENT_POSITIVES = 20
+
+
+def _budget_threshold(y_true: np.ndarray, scores: np.ndarray, budget: float = ALERT_BUDGET) -> float:
+    """Lowest threshold whose false alerts stay within ``budget`` per row (so recall is highest)."""
+    y_true, scores = np.asarray(y_true, dtype=int), np.asarray(scores, dtype=float)
+    candidates = np.unique(scores)[::-1]                       # high to low
+    negatives = np.sort(scores[y_true == 0])
+    false_alerts = len(negatives) - np.searchsorted(negatives, candidates, side="left")
+    allowed = candidates[false_alerts / max(len(y_true), 1) <= budget]
+    return float(allowed.min()) if len(allowed) else float(candidates[0])
+
+
+def _row_thresholds(fulfil_via, default: float, by_segment: dict[str, float]) -> np.ndarray:
+    return np.array([by_segment.get(str(value), default) for value in fulfil_via], dtype=float)
 
 
 def _metrics(y_true: np.ndarray, scores: np.ndarray, predicted: np.ndarray) -> dict:
@@ -128,7 +166,9 @@ def _period(dates: pd.Series) -> dict:
 
 def train_and_evaluate(orders: pd.DataFrame, *, train_end_year: int = 2013,
                        train_end_date: pd.Timestamp | None = None,
-                       cv_folds: int = 5, random_state: int = 42) -> TrainingResult:
+                       cv_folds: int = 5, random_state: int = 42,
+                       cv_scheme: str = "shuffled", model_name: str | None = None,
+                       feature_set: str = "v1", segment_budget: bool = False) -> TrainingResult:
     """Time-ordered training and one honest evaluation on the held-out later period.
 
     The split is by calendar year, or by `train_end_date` when a caller (an organization
@@ -140,54 +180,127 @@ def train_and_evaluate(orders: pd.DataFrame, *, train_end_year: int = 2013,
     train, test = frame[is_train], frame[~is_train]
     if train.empty or test.empty:
         raise ValueError("time split left the training or test period empty")
-    x_train, y_train = train[FEATURE_COLUMNS], train["late"].to_numpy(dtype=int)
-    x_test, y_test = test[FEATURE_COLUMNS], test["late"].to_numpy(dtype=int)
+    numeric, categorical = FEATURE_SETS[feature_set]
+    feature_columns = list(numeric) + list(categorical)
+    x_train, y_train = train[feature_columns], train["late"].to_numpy(dtype=int)
+    x_test, y_test = test[feature_columns], test["late"].to_numpy(dtype=int)
 
-    # Model selection: cross-validated PR-AUC on the training period only.
-    folds = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
-    candidates = _candidates(random_state)
+    # Model selection, calibration and thresholds use the training period only.
+    # cv_scheme="shuffled" is the Sep 2026 recipe of the shipped champion (shuffled stratified
+    # k-fold; it mixes years and over-reports CV accuracy). cv_scheme="temporal" uses
+    # expanding-window folds: each validation block comes after its training rows, and training
+    # rows not yet delivered at the block's first decision are dropped. In Dec 2026 the temporal
+    # recipe's choices failed the acceptance gate, so the champion recipe stays the default and
+    # the time-ordered check below is reported for every model (docs/ML_ADDENDUM_2026-12.md).
+    candidates = _candidates(random_state, list(numeric), list(categorical))
+    if cv_scheme == "temporal":
+        folds = expanding_window_folds(train["scheduled_date"].to_numpy(), train["delivered_date"].to_numpy(),
+                                       y_train, cv_folds, knowledge_gap_days=KNOWLEDGE_GAP_DAYS)
+        if not folds:
+            raise ValueError("too little history for time-ordered validation folds")
+    elif cv_scheme == "shuffled":
+        folds = list(StratifiedKFold(n_splits=cv_folds, shuffle=True,
+                                     random_state=random_state).split(x_train, y_train))
+    else:
+        raise ValueError(f"unknown cv_scheme {cv_scheme!r}")
+    validated = np.unique(np.concatenate([val for _, val in folds]))
     cv_scores: dict[str, dict] = {}
     out_of_fold: dict[str, np.ndarray] = {}
     for name, candidate in candidates.items():
-        oof = np.zeros(len(train))
+        oof = np.full(len(train), np.nan)
         roc, pr = [], []
-        for fit_index, val_index in folds.split(x_train, y_train):
+        for fit_index, val_index in folds:
             model = clone(candidate).fit(x_train.iloc[fit_index], y_train[fit_index])
             scores = model.predict_proba(x_train.iloc[val_index])[:, 1]
             oof[val_index] = scores
             roc.append(roc_auc_score(y_train[val_index], scores))
             pr.append(average_precision_score(y_train[val_index], scores))
-        cv_scores[name] = {"roc_auc": float(np.mean(roc)), "pr_auc": float(np.mean(pr))}
+        cv_scores[name] = {"roc_auc": float(np.mean(roc)), "pr_auc": float(np.mean(pr)),
+                           "folds": [{"rows": int(len(v)), "roc_auc": float(r), "pr_auc": float(a)}
+                                     for (_, v), r, a in zip(folds, roc, pr)]}
         out_of_fold[name] = oof
-    model_name = max(cv_scores, key=lambda name: cv_scores[name]["pr_auc"])
+    selected_by_cv = max(cv_scores, key=lambda name: cv_scores[name]["pr_auc"])
+    # A caller may keep the current champion when the CV winner failed the acceptance gate
+    # (see docs/ML_IMPROVEMENT_PLAN.md, section 5); the CV winner is still recorded.
+    model_name = model_name or selected_by_cv
+
+    # Time-ordered check of the selected model, reported whatever scheme chose it: how well it
+    # ranks later shipments when trained only on earlier ones (Phase 1, Dec 2026).
+    temporal_folds = (folds if cv_scheme == "temporal" else expanding_window_folds(
+        train["scheduled_date"].to_numpy(), train["delivered_date"].to_numpy(), y_train, cv_folds,
+        knowledge_gap_days=KNOWLEDGE_GAP_DAYS))
+    temporal_check = []
+    for fit_index, val_index in temporal_folds:
+        scores = clone(candidates[model_name]).fit(x_train.iloc[fit_index], y_train[fit_index]).predict_proba(
+            x_train.iloc[val_index])[:, 1]
+        dates = train["scheduled_date"].iloc[val_index]
+        temporal_check.append({"from": dates.min().date().isoformat(), "to": dates.max().date().isoformat(),
+                               "rows": int(len(val_index)), "late": int(y_train[val_index].sum()),
+                               "roc_auc": float(roc_auc_score(y_train[val_index], scores)),
+                               "pr_auc": float(average_precision_score(y_train[val_index], scores))})
 
     # Calibration. The candidates are class-weighted, which makes their scores good for
-    # ranking but far too high to read as probabilities. Wrapping the selected model
-    # maps those scores onto observed frequencies, so "31% late" means what it says.
-    # Isotonic needs plenty of positives; below that sigmoid is the safer fit.
-    positives = int(y_train.sum())
-    calibration_method = "isotonic" if positives >= 1000 else "sigmoid"
-    calibrated = CalibratedClassifierCV(clone(candidates[model_name]), method=calibration_method, cv=folds)
-    # Out-of-fold calibrated probabilities: the threshold is chosen on the training period only.
-    calibrated_oof = cross_val_predict(calibrated, x_train, y_train, cv=folds,
-                                       method="predict_proba", n_jobs=None)[:, 1]
-    # Two operating points. The app ships the balanced one, because the risk *bands* are
-    # derived from it and a recall-first threshold would mark almost every supplier
-    # "medium risk", which tells a buyer nothing. The screening point is reported so the
-    # trade-off is visible and a deployment can choose it deliberately.
-    threshold = _best_fbeta_threshold(y_train, calibrated_oof, beta=1.0)
-    screening_threshold = _best_fbeta_threshold(y_train, calibrated_oof, beta=THRESHOLD_BETA)
-    pipeline = clone(calibrated).fit(x_train, y_train)
+    # ranking but far too high to read as probabilities, so the selected model is calibrated
+    # and a displayed percentage means what it says. Isotonic needs plenty of positives;
+    # below that sigmoid is the safer fit.
+    # Two operating points. The app ships the decision one (risk bands derive from it); the
+    # screening point is reported so the trade-off is visible.
+    segment_thresholds: dict[str, float] = {}
+    if cv_scheme == "shuffled":
+        # The Sep 2026 recipe, unchanged so the shipped champion can be reproduced exactly:
+        # CalibratedClassifierCV over the shuffled folds, F1 threshold on its out-of-fold output.
+        shuffled = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
+        y_validated = y_train
+        raw_oof = out_of_fold[model_name]
+        positives = int(y_train.sum())
+        calibration_method = "isotonic" if positives >= 1000 else "sigmoid"
+        calibrated = CalibratedClassifierCV(clone(candidates[model_name]), method=calibration_method, cv=shuffled)
+        calibrated_oof = cross_val_predict(calibrated, x_train, y_train, cv=shuffled,
+                                           method="predict_proba", n_jobs=None)[:, 1]
+        f1_threshold = _best_fbeta_threshold(y_train, calibrated_oof, beta=1.0)
+        threshold = f1_threshold
+        # Phase 3 (Dec 2026), rule fixed in docs/ML_IMPROVEMENT_PLAN.md before the test period was
+        # examined: each fulfilment segment with enough late rows gets the alert-budget threshold
+        # (most late rows caught with at most ALERT_BUDGET needless warnings per order) from the
+        # same out-of-fold predictions. Ranking and probabilities are unchanged; only the cut moves.
+        if segment_budget:
+            segments = train["fulfil_via"].to_numpy()
+            for segment in pd.unique(segments):
+                mask = segments == segment
+                if str(segment) != "unknown" and y_train[mask].sum() >= MIN_SEGMENT_POSITIVES:
+                    segment_thresholds[str(segment)] = _budget_threshold(y_train[mask], calibrated_oof[mask])
+        pipeline = clone(calibrated).fit(x_train, y_train)
+    else:
+        # Calibrator fitted on the selected model's time-ordered out-of-fold scores; threshold
+        # from the alert budget, overall and per fulfilment segment with enough late rows.
+        y_validated = y_train[validated]
+        raw_oof = out_of_fold[model_name][validated]
+        positives = int(y_validated.sum())
+        calibration_method = "isotonic" if positives >= 1000 else "sigmoid"
+        calibrator = ScoreCalibrator(calibration_method).fit(raw_oof, y_validated)
+        calibrated_oof = calibrator.transform(raw_oof)
+        f1_threshold = _best_fbeta_threshold(y_validated, calibrated_oof, beta=1.0)
+        threshold = _budget_threshold(y_validated, calibrated_oof)
+        validated_segments = train["fulfil_via"].to_numpy()[validated]
+        for segment in pd.unique(validated_segments):
+            in_segment = validated_segments == segment
+            if y_validated[in_segment].sum() >= MIN_SEGMENT_POSITIVES and str(segment) != "unknown":
+                segment_thresholds[str(segment)] = _budget_threshold(
+                    y_validated[in_segment], calibrated_oof[in_segment])
+        pipeline = TimeCalibratedClassifier(clone(candidates[model_name]).fit(x_train, y_train), calibrator)
+        pipeline.classes_ = np.array([0, 1])
+    screening_threshold = _best_fbeta_threshold(y_validated, calibrated_oof, beta=THRESHOLD_BETA)
     uncalibrated = clone(candidates[model_name]).fit(x_train, y_train)
 
     # Test period.
     external = (test["fulfil_via"] == EXTERNAL_FULFILMENT).to_numpy()
     test_scores = pipeline.predict_proba(x_test)[:, 1]
-    test_metrics = _with_external(y_test, test_scores, (test_scores >= threshold).astype(int),
+    test_cut = _row_thresholds(test["fulfil_via"].to_numpy(), threshold, segment_thresholds)
+    test_metrics = _with_external(y_test, test_scores, (test_scores >= test_cut).astype(int),
                                   external)
     screening_metrics = _metrics(y_test, test_scores, (test_scores >= screening_threshold).astype(int))
     raw_scores = uncalibrated.predict_proba(x_test)[:, 1]
-    raw_threshold = _best_fbeta_threshold(y_train, out_of_fold[model_name])
+    raw_threshold = _best_fbeta_threshold(y_validated, raw_oof)
     calibration = {
         "method": calibration_method,
         "brier_before": float(brier_score_loss(y_test, raw_scores, labels=[0, 1])),
@@ -215,23 +328,30 @@ def train_and_evaluate(orders: pd.DataFrame, *, train_end_year: int = 2013,
     importance = permutation_importance(pipeline, x_test, y_test, scoring="average_precision",
                                         n_repeats=10, random_state=random_state)
     importances = {feature: float(value)
-                   for feature, value in zip(FEATURE_COLUMNS, importance.importances_mean)}
+                   for feature, value in zip(feature_columns, importance.importances_mean)}
 
     trained_at = datetime.now(timezone.utc)
     train_period, test_period = _period(train["scheduled_date"]), _period(test["scheduled_date"])
     metadata = {
         "model_version": f"reliability-scms-{trained_at:%Y%m%d}",
         "model_name": model_name,
+        "selected_by_cv": selected_by_cv,
         "trained_at": trained_at.isoformat(timespec="seconds"),
         "trained_on": (f"USAID SCMS delivery history {train_period['start'][:4]}-"
                        f"{train_period['end'][:4]} ({len(train):,} shipments)"),
         "dataset_sha256": DATASET_SHA256,
         "label": "late = delivered_date > scheduled_date",
-        "feature_columns": list(FEATURE_COLUMNS),
+        "feature_columns": feature_columns,
+        "feature_set": feature_set,
         "knowledge_gap_days": KNOWLEDGE_GAP_DAYS,
         "recent_window": RECENT_WINDOW,
         "decision_threshold": threshold,
-        "threshold_objective": "F1 on out-of-fold training predictions",
+        "f1_threshold": f1_threshold,
+        "alert_budget": ALERT_BUDGET if cv_scheme == "temporal" else None,
+        "segment_thresholds": segment_thresholds,
+        "threshold_objective": (f"most late orders caught with at most {ALERT_BUDGET:.0%} needless warnings per order "
+                               "on time-ordered validation predictions" if cv_scheme == "temporal"
+                               else "F1 on out-of-fold (shuffled) training-period predictions"),
         "screening_threshold": screening_threshold,
         "screening_beta": THRESHOLD_BETA,
         "screening_test": screening_metrics,
@@ -240,12 +360,16 @@ def train_and_evaluate(orders: pd.DataFrame, *, train_end_year: int = 2013,
         "sklearn_version": sklearn.__version__,
         "random_state": random_state,
         "cv_folds": cv_folds,
+        "cv_scheme": cv_scheme,
+        "cv_folds_used": len(folds),
+        "cv_validated_rows": int(len(validated)),
+        "temporal_check": temporal_check,
         "train_rows": int(len(train)),
         "test_rows": int(len(test)),
         "train_period": train_period,
         "test_period": test_period,
         "cv": cv_scores,
-        "cv_calibrated_pr_auc": float(average_precision_score(y_train, calibrated_oof)),
+        "cv_calibrated_pr_auc": float(average_precision_score(y_validated, calibrated_oof)),
         "test": test_metrics,
         "baselines": baselines,
         "risk_bands": {"medium": threshold / 2, "high": threshold},
@@ -281,6 +405,26 @@ def results_table(metadata: dict) -> str:
         rows.append(_metric_row(f"baseline: prior on-time rate ({subset})",
                                 pick(baselines["prior_on_time_rate"])))
     return "\n".join(rows)
+
+
+def _temporal_rows(meta: dict) -> str:
+    return "\n".join(f"| {f['from']} to {f['to']} | {f['rows']:,} | {f['late']:,} | {f['roc_auc']:.4f} | "
+                     f"{f['pr_auc']:.4f} |" for f in meta.get("temporal_check", [])) or "| (no fold) | | | | |"
+
+
+def _segment_text(meta: dict) -> str:
+    segments = meta.get("segment_thresholds") or {}
+    if not segments:
+        return ""
+    return "; per fulfilment segment: " + ", ".join(f"{k} {v:.4f}" for k, v in segments.items())
+
+
+def _scheme_text(meta: dict) -> str:
+    if meta.get("cv_scheme", "shuffled") == "temporal":
+        return (f"{meta['cv_folds_used']} expanding-window folds in date order; each validation block comes "
+                f"after its training rows, and training rows not yet delivered {meta['knowledge_gap_days']} days "
+                f"before the block starts are left out ({meta['cv_validated_rows']:,} training rows validated).")
+    return f"{meta['cv_folds']}-fold shuffled stratified cross-validation, `random_state={meta['random_state']}`."
 
 
 def _report(meta: dict, train: pd.DataFrame, test: pd.DataFrame) -> str:
@@ -340,22 +484,33 @@ Model version `{meta['model_version']}`, trained {meta['trained_at']} with sciki
 - Features: {', '.join(f'`{name}`' for name in meta['feature_columns'])}.
   Excluded: actual and recorded delivery dates, freight and insurance (known only
   afterwards), country and product (domain-specific).
-- Model selection and the decision threshold use the training period only
-  ({meta['cv_folds']}-fold stratified cross-validation, `random_state={meta['random_state']}`).
+- Model selection, calibration and the decision threshold use the training period only:
+  {_scheme_text(meta)}
   The test period was used once, for the numbers below.
 
 ## Model selection (cross-validation)
 
-Mean over {meta['cv_folds']} folds of the training period; the model with the highest PR-AUC is
-selected and refitted on the whole training period.
+Mean over {meta['cv_folds_used']} validation folds of the training period ({meta['cv_scheme']}); the model
+with the highest PR-AUC is selected and refitted on the whole training period.
 
 | Model | ROC-AUC | PR-AUC |
 |---|---:|---:|
 {cv_rows}
 
-Decision threshold (maximises F1 on the selected model's out-of-fold predictions):
-{meta['decision_threshold']:.4f}. Risk bands: medium from {meta['risk_bands']['medium']:.4f},
+Decision threshold ({meta['threshold_objective']}):
+{meta['decision_threshold']:.4f}{_segment_text(meta)}. Risk bands: medium from {meta['risk_bands']['medium']:.4f},
 high from {meta['risk_bands']['high']:.4f}.
+
+## Time-ordered check of the selected model
+
+Expanding-window folds inside the training period: the model is fitted on earlier shipments
+only (those delivered {meta['knowledge_gap_days']} days before the block starts) and scored on the
+next block. This is the honest estimate of how it ranks *future* shipments; shuffled folds mix
+years and read higher.
+
+| Validation block | Rows | Late | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|
+{_temporal_rows(meta)}
 
 ## Test period results
 
@@ -390,8 +545,8 @@ calibrated model and the same test period.
 ## Calibration
 
 The selected model is class-weighted, which makes its raw scores good for ranking but far too
-high to read as probabilities. It is wrapped in `CalibratedClassifierCV`
-({meta['calibration']['method']}, fitted on the training period only), so a displayed
+high to read as probabilities. Its scores pass through a {meta['calibration']['method']} calibrator
+fitted on its out-of-fold validation scores from the training period, so a displayed
 percentage can be read literally.
 
 | | Mean predicted | Brier (lower is better) |
@@ -431,9 +586,10 @@ Permutation importance of the selected model on the test period (mean drop in PR
 - Features intentionally exclude country and product so the model transfers to any
   organisation's purchase-order history; this costs accuracy that SCMS-specific features
   might add.
-- Shuffled cross-validation mixes years, so the cross-validated scores above are more
-  optimistic than the time-ordered test ({meta['model_name']}: CV PR-AUC
-  {_number(meta['cv'][meta['model_name']]['pr_auc'])}, test PR-AUC {_number(test_metrics['pr_auc'])}).
+- Cross-validated scores ({meta['cv_scheme']} folds) and the test period need not agree
+  ({meta['model_name']}: CV PR-AUC {_number(meta['cv'][meta['model_name']]['pr_auc'])}, test PR-AUC
+  {_number(test_metrics['pr_auc'])}). Shuffled folds mix years and read high; the time-ordered check
+  above is the honest estimate of ranking *future* shipments, and it is much weaker in 2010-2013.
 - Calibration is fitted on the training period and applied to a later one with a different base
   rate ({meta['base_late_rate']:.2%} then, {test_metrics['late_rate']:.2%} in the test period), so
   the probabilities are close but not exact: mean predicted {_number(test_metrics['mean_score'])}
@@ -459,8 +615,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Train the supplier late-delivery risk model.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT_DIR,
                         help="directory for the model, metadata and report")
+    parser.add_argument("--cv", choices=["shuffled", "temporal"], default="shuffled",
+                        help="validation scheme (shuffled = shipped champion recipe)")
+    parser.add_argument("--features", choices=sorted(FEATURE_SETS), default="v1")
+    parser.add_argument("--model", choices=["logistic_regression", "random_forest", "hist_gradient_boosting"],
+                        default=None, help="keep this model instead of the CV winner")
+    parser.add_argument("--no-segment-budget", action="store_true",
+                        help="one overall threshold (the Sep 2026 behaviour) instead of per-segment ones")
     args = parser.parse_args(argv)
-    result = train_and_evaluate(scms_orders(load_scms()))
+    result = train_and_evaluate(scms_orders(load_scms()), cv_scheme=args.cv, feature_set=args.features,
+                                model_name=args.model, segment_budget=not args.no_segment_budget)
     save_artifacts(result, args.output)
     print(f"Selected model: {result.metadata['model_name']} "
           f"(threshold {result.metadata['decision_threshold']:.4f})")

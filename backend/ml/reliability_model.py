@@ -103,12 +103,15 @@ class ReliabilityModel:
         features = pd.concat([features_for_order(h, o, a) for h, o, a in requests], ignore_index=True)
         late_scores = self.pipeline.predict_proba(features[self.metadata["feature_columns"]])[:, 1]
         bands = self.metadata["risk_bands"]
+        segments = self.metadata.get("segment_thresholds") or {}
         predictions = []
         for late, (_, row) in zip(late_scores, features.iterrows()):
             late = float(late)
-            if late >= bands["high"]:
+            # Known fulfilment segment: its own validated threshold; otherwise the overall one.
+            high = segments.get(str(row["fulfil_via"]), bands["high"])
+            if late >= high:
                 risk_level = "high"
-            elif late >= bands["medium"]:
+            elif late >= high / 2:
                 risk_level = "medium"
             else:
                 risk_level = "low"

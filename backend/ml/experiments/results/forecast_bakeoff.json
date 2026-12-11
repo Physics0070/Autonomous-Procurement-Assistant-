@@ -1,0 +1,190 @@
+{
+  "series": {
+    "ARV quantity": {
+      "cutoffs": 12,
+      "single_method_wape_pct": {
+        "croston_sba (alpha 0.1)": 29.8,
+        "tsb": 30.4,
+        "croston_tuned": 30.2,
+        "tsb_tuned": 30.5
+      },
+      "app_chosen": {
+        "current pool": {
+          "wape_pct": 29.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb": {
+          "wape_pct": 29.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + croston_tuned": {
+          "wape_pct": 29.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb_tuned": {
+          "wape_pct": 29.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + all three": {
+          "wape_pct": 29.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        }
+      }
+    },
+    "HRDT quantity": {
+      "cutoffs": 12,
+      "single_method_wape_pct": {
+        "croston_sba (alpha 0.1)": 54.8,
+        "tsb": 56.1,
+        "croston_tuned": 56.5,
+        "tsb_tuned": 61.0
+      },
+      "app_chosen": {
+        "current pool": {
+          "wape_pct": 54.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb": {
+          "wape_pct": 54.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + croston_tuned": {
+          "wape_pct": 54.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb_tuned": {
+          "wape_pct": 54.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + all three": {
+          "wape_pct": 54.8,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        }
+      }
+    },
+    "all shipments, order value": {
+      "cutoffs": 12,
+      "single_method_wape_pct": {
+        "croston_sba (alpha 0.1)": 30.7,
+        "tsb": 30.8,
+        "croston_tuned": 31.1,
+        "tsb_tuned": 31.9
+      },
+      "app_chosen": {
+        "current pool": {
+          "wape_pct": 30.7,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb": {
+          "wape_pct": 30.7,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + croston_tuned": {
+          "wape_pct": 30.7,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb_tuned": {
+          "wape_pct": 30.7,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + all three": {
+          "wape_pct": 30.7,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        }
+      }
+    },
+    "all shipments, count": {
+      "cutoffs": 12,
+      "single_method_wape_pct": {
+        "croston_sba (alpha 0.1)": 21.4,
+        "tsb": 21.6,
+        "croston_tuned": 22.8,
+        "tsb_tuned": 21.3
+      },
+      "app_chosen": {
+        "current pool": {
+          "wape_pct": 21.4,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb": {
+          "wape_pct": 21.4,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + croston_tuned": {
+          "wape_pct": 21.4,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + tsb_tuned": {
+          "wape_pct": 21.4,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        },
+        "pool + all three": {
+          "wape_pct": 21.4,
+          "methods_chosen": {
+            "croston_sba": 12
+          }
+        }
+      }
+    }
+  },
+  "decision": {
+    "pool + tsb": {
+      "mean_change_pts": 0.0,
+      "worst_series_change_pts": 0.0,
+      "passes": false
+    },
+    "pool + croston_tuned": {
+      "mean_change_pts": 0.0,
+      "worst_series_change_pts": 0.0,
+      "passes": false
+    },
+    "pool + tsb_tuned": {
+      "mean_change_pts": 0.0,
+      "worst_series_change_pts": 0.0,
+      "passes": false
+    },
+    "pool + all three": {
+      "mean_change_pts": 0.0,
+      "worst_series_change_pts": 0.0,
+      "passes": false
+    }
+  }
+}

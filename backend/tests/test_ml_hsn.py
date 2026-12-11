@@ -110,3 +110,13 @@ def test_an_item_unlike_any_labelled_one_still_gets_the_text_match(tmp_path):
 def test_examples_can_be_turned_off():
     result = asyncio.run(classify_hsn("Heavy-duty stapler", None, index=HsnIndex.load(), examples=False))
     assert result["method"] == "text_match"
+
+
+def test_bm25_ranker_and_the_previous_ranker_are_both_available(index):
+    from ml.hsn import _stem
+    assert [_stem(w) for w in ["bars", "boxes", "glass", "tubes"]] == ["bar", "box", "glass", "tube"]
+    old = index.suggest("PVC pipe 2 inch", k=30, ranker="tfidf")
+    new = index.suggest("PVC pipe 2 inch", k=30)
+    assert [s["score"] for s in old] == sorted([s["score"] for s in old], reverse=True)
+    assert "3917" in [s["heading"] for s in new[:5]]           # BM25 ranks the pipe heading near the top
+    assert all(0.0 <= s["score"] <= 1.0 for s in new)          # score stays the 0-1 cosine for display

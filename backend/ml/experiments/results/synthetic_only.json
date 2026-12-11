@@ -1,0 +1,313 @@
+{
+  "synthetic_file": "scms_compatible_orders_seed42.csv",
+  "synthetic_train_rows": 25734,
+  "synthetic_late_rate": 0.2627,
+  "real_train_rows": 7779,
+  "real_test_rows": 2545,
+  "models": {
+    "random_forest": {
+      "mean_over_seeds": {
+        "real_only (7,779 real rows)": {
+          "roc_auc": 0.8303,
+          "pr_auc": 0.3318,
+          "external_roc_auc": 0.7892
+        },
+        "synthetic_only, same size (7,779 rows)": {
+          "roc_auc": 0.7694,
+          "pr_auc": 0.2714,
+          "external_roc_auc": 0.7393,
+          "synthetic_test_roc_auc": 0.6734
+        },
+        "synthetic_only, all (25,734 rows)": {
+          "roc_auc": 0.7876,
+          "pr_auc": 0.2864,
+          "external_roc_auc": 0.7282,
+          "synthetic_test_roc_auc": 0.6802
+        }
+      },
+      "per_seed": [
+        {
+          "seed": 42,
+          "label": "real_only (7,779 real rows)",
+          "roc_auc": 0.8306,
+          "pr_auc": 0.3288,
+          "external_roc_auc": 0.7999
+        },
+        {
+          "seed": 42,
+          "label": "synthetic_only, same size (7,779 rows)",
+          "roc_auc": 0.7805,
+          "pr_auc": 0.291,
+          "external_roc_auc": 0.7149,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.0687,
+              -0.0318
+            ],
+            "pr": [
+              -0.0809,
+              0.0025
+            ]
+          },
+          "synthetic_test_roc_auc": 0.674
+        },
+        {
+          "seed": 42,
+          "label": "synthetic_only, all (25,734 rows)",
+          "roc_auc": 0.7962,
+          "pr_auc": 0.2992,
+          "external_roc_auc": 0.755,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.0525,
+              -0.0165
+            ],
+            "pr": [
+              -0.071,
+              0.0081
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6799
+        },
+        {
+          "seed": 117,
+          "label": "real_only (7,779 real rows)",
+          "roc_auc": 0.8277,
+          "pr_auc": 0.3285,
+          "external_roc_auc": 0.7777
+        },
+        {
+          "seed": 117,
+          "label": "synthetic_only, same size (7,779 rows)",
+          "roc_auc": 0.761,
+          "pr_auc": 0.2666,
+          "external_roc_auc": 0.6986,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.0872,
+              -0.0466
+            ],
+            "pr": [
+              -0.1041,
+              -0.0243
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6714
+        },
+        {
+          "seed": 117,
+          "label": "synthetic_only, all (25,734 rows)",
+          "roc_auc": 0.785,
+          "pr_auc": 0.2836,
+          "external_roc_auc": 0.719,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.0599,
+              -0.0258
+            ],
+            "pr": [
+              -0.084,
+              -0.0093
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6802
+        },
+        {
+          "seed": 2026,
+          "label": "real_only (7,779 real rows)",
+          "roc_auc": 0.8326,
+          "pr_auc": 0.3382,
+          "external_roc_auc": 0.7899
+        },
+        {
+          "seed": 2026,
+          "label": "synthetic_only, same size (7,779 rows)",
+          "roc_auc": 0.7667,
+          "pr_auc": 0.2565,
+          "external_roc_auc": 0.8045,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.0881,
+              -0.0441
+            ],
+            "pr": [
+              -0.1246,
+              -0.0425
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6748
+        },
+        {
+          "seed": 2026,
+          "label": "synthetic_only, all (25,734 rows)",
+          "roc_auc": 0.7816,
+          "pr_auc": 0.2763,
+          "external_roc_auc": 0.7106,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.0698,
+              -0.0337
+            ],
+            "pr": [
+              -0.1036,
+              -0.026
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6805
+        }
+      ]
+    },
+    "logistic_regression": {
+      "mean_over_seeds": {
+        "real_only (7,779 real rows)": {
+          "roc_auc": 0.8079,
+          "pr_auc": 0.2945,
+          "external_roc_auc": 0.8624
+        },
+        "synthetic_only, same size (7,779 rows)": {
+          "roc_auc": 0.3507,
+          "pr_auc": 0.1038,
+          "external_roc_auc": 0.7671,
+          "synthetic_test_roc_auc": 0.6707
+        },
+        "synthetic_only, all (25,734 rows)": {
+          "roc_auc": 0.5049,
+          "pr_auc": 0.1433,
+          "external_roc_auc": 0.7793,
+          "synthetic_test_roc_auc": 0.672
+        }
+      },
+      "per_seed": [
+        {
+          "seed": 42,
+          "label": "real_only (7,779 real rows)",
+          "roc_auc": 0.8079,
+          "pr_auc": 0.2945,
+          "external_roc_auc": 0.8624
+        },
+        {
+          "seed": 42,
+          "label": "synthetic_only, same size (7,779 rows)",
+          "roc_auc": 0.2655,
+          "pr_auc": 0.0922,
+          "external_roc_auc": 0.7685,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.5777,
+              -0.5046
+            ],
+            "pr": [
+              -0.2362,
+              -0.1758
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6733
+        },
+        {
+          "seed": 42,
+          "label": "synthetic_only, all (25,734 rows)",
+          "roc_auc": 0.5049,
+          "pr_auc": 0.1433,
+          "external_roc_auc": 0.7793,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.3422,
+              -0.2644
+            ],
+            "pr": [
+              -0.1854,
+              -0.1251
+            ]
+          },
+          "synthetic_test_roc_auc": 0.672
+        },
+        {
+          "seed": 117,
+          "label": "real_only (7,779 real rows)",
+          "roc_auc": 0.8079,
+          "pr_auc": 0.2945,
+          "external_roc_auc": 0.8624
+        },
+        {
+          "seed": 117,
+          "label": "synthetic_only, same size (7,779 rows)",
+          "roc_auc": 0.3631,
+          "pr_auc": 0.1029,
+          "external_roc_auc": 0.7391,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.4859,
+              -0.4043
+            ],
+            "pr": [
+              -0.2268,
+              -0.1645
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6698
+        },
+        {
+          "seed": 117,
+          "label": "synthetic_only, all (25,734 rows)",
+          "roc_auc": 0.5049,
+          "pr_auc": 0.1433,
+          "external_roc_auc": 0.7793,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.3422,
+              -0.2644
+            ],
+            "pr": [
+              -0.1854,
+              -0.1251
+            ]
+          },
+          "synthetic_test_roc_auc": 0.672
+        },
+        {
+          "seed": 2026,
+          "label": "real_only (7,779 real rows)",
+          "roc_auc": 0.8079,
+          "pr_auc": 0.2945,
+          "external_roc_auc": 0.8624
+        },
+        {
+          "seed": 2026,
+          "label": "synthetic_only, same size (7,779 rows)",
+          "roc_auc": 0.4234,
+          "pr_auc": 0.1162,
+          "external_roc_auc": 0.7937,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.4242,
+              -0.3458
+            ],
+            "pr": [
+              -0.2143,
+              -0.1508
+            ]
+          },
+          "synthetic_test_roc_auc": 0.6691
+        },
+        {
+          "seed": 2026,
+          "label": "synthetic_only, all (25,734 rows)",
+          "roc_auc": 0.5049,
+          "pr_auc": 0.1433,
+          "external_roc_auc": 0.7793,
+          "change_ci95_vs_real_only": {
+            "roc": [
+              -0.3422,
+              -0.2644
+            ],
+            "pr": [
+              -0.1854,
+              -0.1251
+            ]
+          },
+          "synthetic_test_roc_auc": 0.672
+        }
+      ]
+    }
+  }
+}

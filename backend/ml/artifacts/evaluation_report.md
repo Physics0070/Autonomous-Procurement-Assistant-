@@ -1,6 +1,6 @@
 # Supplier late-delivery risk model
 
-Model version `reliability-scms-20260920`, trained 2026-09-20T13:30:46+00:00 with scikit-learn
+Model version `reliability-scms-20261204`, trained 2026-12-04T15:38:28+00:00 with scikit-learn
 1.9.1. Selected model: **random_forest**.
 
 ## Dataset
@@ -30,14 +30,14 @@ Model version `reliability-scms-20260920`, trained 2026-09-20T13:30:46+00:00 wit
 - Features: `has_history`, `prior_count`, `prior_on_time_rate`, `prior_mean_delay_days`, `recent_late_rate`, `days_since_previous`, `log_order_value`, `log_quantity`, `shipment_mode`, `fulfil_via`.
   Excluded: actual and recorded delivery dates, freight and insurance (known only
   afterwards), country and product (domain-specific).
-- Model selection and the decision threshold use the training period only
-  (5-fold stratified cross-validation, `random_state=42`).
+- Model selection, calibration and the decision threshold use the training period only:
+  5-fold shuffled stratified cross-validation, `random_state=42`.
   The test period was used once, for the numbers below.
 
 ## Model selection (cross-validation)
 
-Mean over 5 folds of the training period; the model with the highest PR-AUC is
-selected and refitted on the whole training period.
+Mean over 5 validation folds of the training period (shuffled); the model
+with the highest PR-AUC is selected and refitted on the whole training period.
 
 | Model | ROC-AUC | PR-AUC |
 |---|---:|---:|
@@ -45,27 +45,40 @@ selected and refitted on the whole training period.
 | random_forest (selected) | 0.8834 | 0.5127 |
 | hist_gradient_boosting | 0.8761 | 0.4915 |
 
-Decision threshold (maximises F1 on the selected model's out-of-fold predictions):
-0.2906. Risk bands: medium from 0.1453,
+Decision threshold (F1 on out-of-fold (shuffled) training-period predictions):
+0.2906; per fulfilment segment: Direct Drop 0.1285, From RDC 0.2868. Risk bands: medium from 0.1453,
 high from 0.2906.
+
+## Time-ordered check of the selected model
+
+Expanding-window folds inside the training period: the model is fitted on earlier shipments
+only (those delivered 30 days before the block starts) and scored on the
+next block. This is the honest estimate of how it ranks *future* shipments; shuffled folds mix
+years and read higher.
+
+| Validation block | Rows | Late | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|
+| 2010-08-31 to 2011-12-12 | 1,321 | 341 | 0.4385 | 0.2298 |
+| 2011-12-13 to 2012-12-20 | 1,295 | 104 | 0.5908 | 0.1069 |
+| 2012-12-21 to 2013-12-31 | 1,299 | 228 | 0.6927 | 0.2621 |
 
 ## Test period results
 
 | Subset | Rows | Late rate | ROC-AUC | PR-AUC | Macro-F1 | Precision | Recall | Brier | Mean score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| All shipments | 2,545 | 13.99% | 0.8320 | 0.3344 | 0.6559 | 0.358 | 0.553 | 0.0985 | 0.1359 |
-| External vendors | 1,550 | 2.45% | 0.8078 | 0.1570 | 0.4938 | 0.000 | 0.000 | 0.0226 | 0.0336 |
+| All shipments | 2,545 | 13.99% | 0.8320 | 0.3344 | 0.6359 | 0.320 | 0.615 | 0.0985 | 0.1359 |
+| External vendors | 1,550 | 2.45% | 0.8078 | 0.1570 | 0.5905 | 0.146 | 0.474 | 0.0226 | 0.0336 |
 
 Confusion matrix, all test shipments, at threshold 0.2906:
 
 | | Predicted on time | Predicted late |
 |---|---:|---:|
-| Actually on time | 1,835 | 354 |
-| Actually late | 159 | 197 |
+| Actually on time | 1,723 | 466 |
+| Actually late | 137 | 219 |
 
 "Precision" is how often a "late" warning is right; "recall" is the share of late shipments
-caught. At this threshold the model catches 55% of late shipments,
-and 36% of its warnings are correct.
+caught. At this threshold the model catches 62% of late shipments,
+and 32% of its warnings are correct.
 
 ## Operating points
 
@@ -76,14 +89,14 @@ calibrated model and the same test period.
 
 | Operating point | Threshold | Precision | Recall | Orders flagged |
 |---|---:|---:|---:|---:|
-| Shipped (balanced F1) | 0.2906 | 0.358 | 0.553 | 21.7% |
+| Shipped (balanced F1) | 0.2906 | 0.320 | 0.615 | 26.9% |
 | Screening (F2) | 0.1445 | 0.317 | 0.924 | 40.8% |
 
 ## Calibration
 
 The selected model is class-weighted, which makes its raw scores good for ranking but far too
-high to read as probabilities. It is wrapped in `CalibratedClassifierCV`
-(sigmoid, fitted on the training period only), so a displayed
+high to read as probabilities. Its scores pass through a sigmoid calibrator
+fitted on its out-of-fold validation scores from the training period, so a displayed
 percentage can be read literally.
 
 | | Mean predicted | Brier (lower is better) |
@@ -101,10 +114,10 @@ no history), with its own F1-maximising threshold from the training period
 
 | Scorer | Rows | Late rate | ROC-AUC | PR-AUC | Macro-F1 | Precision | Recall | Brier |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| random_forest (all shipments) | 2,545 | 14.0% | 0.8320 | 0.3344 | 0.6559 | 0.358 | 0.553 | 0.0985 |
+| random_forest (all shipments) | 2,545 | 14.0% | 0.8320 | 0.3344 | 0.6359 | 0.320 | 0.615 | 0.0985 |
 | baseline: always on time (all shipments) | 2,545 | 14.0% | 0.5000 | 0.1399 | 0.4624 | 0.000 | 0.000 | 0.1399 |
 | baseline: prior on-time rate (all shipments) | 2,545 | 14.0% | 0.7609 | 0.2507 | 0.5448 | 0.252 | 0.978 | 0.1109 |
-| random_forest (external vendors) | 1,550 | 2.5% | 0.8078 | 0.1570 | 0.4938 | 0.000 | 0.000 | 0.0226 |
+| random_forest (external vendors) | 1,550 | 2.5% | 0.8078 | 0.1570 | 0.5905 | 0.146 | 0.474 | 0.0226 |
 | baseline: always on time (external vendors) | 1,550 | 2.5% | 0.5000 | 0.0245 | 0.4938 | 0.000 | 0.000 | 0.0245 |
 | baseline: prior on-time rate (external vendors) | 1,550 | 2.5% | 0.7466 | 0.0631 | 0.5024 | 0.078 | 0.789 | 0.0240 |
 
@@ -139,9 +152,10 @@ Permutation importance of the selected model on the test period (mean drop in PR
 - Features intentionally exclude country and product so the model transfers to any
   organisation's purchase-order history; this costs accuracy that SCMS-specific features
   might add.
-- Shuffled cross-validation mixes years, so the cross-validated scores above are more
-  optimistic than the time-ordered test (random_forest: CV PR-AUC
-  0.5127, test PR-AUC 0.3344).
+- Cross-validated scores (shuffled folds) and the test period need not agree
+  (random_forest: CV PR-AUC 0.5127, test PR-AUC
+  0.3344). Shuffled folds mix years and read high; the time-ordered check
+  above is the honest estimate of ranking *future* shipments, and it is much weaker in 2010-2013.
 - Calibration is fitted on the training period and applied to a later one with a different base
   rate (10.67% then, 13.99% in the test period), so
   the probabilities are close but not exact: mean predicted 0.1359
