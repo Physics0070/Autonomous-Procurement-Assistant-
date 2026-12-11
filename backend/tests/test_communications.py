@@ -106,3 +106,54 @@ def test_negotiation_asks_never_print_zero_or_missing_days():
 
     with_terms = negotiation_asks({"criteria": weak, "payment_days": 15, "delivery_days": 12}, None)
     assert with_terms == ["faster delivery than 12 days", "a longer credit period than 15 days"]
+
+
+# --- WhatsApp click-to-chat (personal WhatsApp has no API: the person sends it from their own WhatsApp) ---------
+
+
+@pytest.mark.parametrize("phone, number", [
+    ("98220 41556", "919822041556"),          # bare Indian mobile
+    ("098220-41556", "919822041556"),         # trunk prefix
+    ("+91 98220 41556", "919822041556"),
+    ("91 9822041556", "919822041556"),
+    ("0091 98220 41556", "919822041556"),
+    ("+44 20 7946 0958", "442079460958"),     # foreign number with its country code
+    ("020 2565 1234", None),                  # Indian landline: not on WhatsApp
+    ("12345", None),
+    ("", None),
+    (None, None),
+])
+def test_whatsapp_number(phone, number):
+    from app.services.automation.communications import whatsapp_number
+    assert whatsapp_number(phone) == number
+
+
+def test_whatsapp_link_carries_the_whole_message():
+    from urllib.parse import parse_qs, urlparse
+    from app.services.automation.communications import whatsapp_link
+    link = whatsapp_link({"subject": "RFQ: MS plates & bolts", "body": "Dear Shree Steel,\nplease quote 100 kg."},
+                         "+91 98220 41556")
+    url = urlparse(link["url"])
+    assert (url.scheme, url.netloc, url.path, link["phone"]) == ("https", "wa.me", "/919822041556", "+919822041556")
+    assert parse_qs(url.query)["text"] == ["RFQ: MS plates & bolts\n\nDear Shree Steel,\nplease quote 100 kg."]
+
+
+async def test_whatsapp_link_needs_approval_and_a_mobile_number(api, sourcing):
+    h, draft = sourcing["headers"], await rfq(api, sourcing)
+    base = f"/api/v1/communications/{draft['id']}"
+    assert (await api.get(f"{base}/whatsapp", headers=h)).status_code == 409          # still a draft
+    await api.post(f"{base}/approve", headers=h)
+    missing = await api.get(f"{base}/whatsapp", headers=h)
+    assert missing.status_code == 422 and "mobile number" in missing.text            # supplier has no phone
+    shree = sourcing["shree"]
+    await api.put(f"/api/v1/suppliers/{shree['id']}", headers=h, json={"phone": "98220 41556"})
+    link = (await api.get(f"{base}/whatsapp", headers=h)).json()
+    assert link["phone"] == "+919822041556" and link["url"].startswith("https://wa.me/919822041556?text=")
+    await api.post(f"{base}/mark-sent", headers=h)
+    assert (await api.get(f"{base}/whatsapp", headers=h)).status_code == 200          # can be opened again after sending
+
+
+async def test_whatsapp_link_is_isolated_per_organization(api, sourcing, org_b):
+    draft = await rfq(api, sourcing)
+    await api.post(f"/api/v1/communications/{draft['id']}/approve", headers=sourcing["headers"])
+    assert (await api.get(f"/api/v1/communications/{draft['id']}/whatsapp", headers=org_b["headers"])).status_code == 404

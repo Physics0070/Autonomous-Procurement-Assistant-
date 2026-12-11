@@ -198,6 +198,22 @@ async def cancel_communication(communication_id: str, context: CurrentUser,
     return await _communication_action("cancel", communication_id, context, repo)
 
 
+@router.get("/communications/{communication_id}/whatsapp")
+async def whatsapp_communication(communication_id: str, context: CurrentUser,
+                                 repo: CommunicationRepository = Depends(communication_repo),
+                                 suppliers: SupplierRepository = Depends(supplier_repo)) -> dict:
+    """A WhatsApp click-to-chat link for an approved message; the person sends it from their own WhatsApp."""
+    doc = await repo.get_or_404(context.organization_id, communication_id)
+    if doc["status"] not in comms.WHATSAPP_SENDABLE:
+        raise ConflictError("Approve this message before sending it on WhatsApp.")
+    supplier = await suppliers.get(context.organization_id, str(doc["supplier_id"])) if doc.get("supplier_id") else None
+    link = comms.whatsapp_link(doc, (supplier or {}).get("phone"))
+    if link is None:
+        raise ValidationError("This supplier has no valid mobile number. Add it on the Suppliers page, "
+                              "with the country code if it is not an Indian number.")
+    return link
+
+
 @router.get("/communications/{communication_id}/eml")
 async def export_communication(communication_id: str, context: CurrentUser,
                                repo: CommunicationRepository = Depends(communication_repo)) -> Response:

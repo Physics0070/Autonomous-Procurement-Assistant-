@@ -10,6 +10,7 @@ import re
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from typing import Any, Optional
+from urllib.parse import quote
 
 from app.core.config import settings
 from app.core.errors import ConflictError
@@ -212,6 +213,43 @@ async def save_draft(repo, organization_id: str, user_id: str, draft: dict, **hi
     draft["created_by"] = user_id
     draft["history"] = [history_entry("created", user_id, generated_by=draft["generated_by"], **history)]
     return await repo.create(organization_id, draft)
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp: an approved message opened in the buyer's own WhatsApp (official click-to-chat link). Personal WhatsApp
+# has no API, so nothing is sent by the server: a person presses send in WhatsApp.
+# ---------------------------------------------------------------------------
+
+WHATSAPP_SENDABLE = ("approved", "sent")
+
+
+def whatsapp_number(phone: Optional[str]) -> Optional[str]:
+    """The number in wa.me form (country code, digits only), or None. A bare 10-digit number is taken as Indian."""
+    if not phone:
+        return None
+    raw = phone.strip()
+    digits = re.sub(r"\D", "", raw)
+    if raw.startswith("00"):
+        digits, international = digits[2:], True
+    else:
+        international = raw.startswith("+")
+    if not international and len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]  # trunk prefix: 098220 41556
+    if not international and len(digits) == 10:
+        return "91" + digits if digits[0] in "6789" else None  # Indian mobiles start with 6 to 9
+    if len(digits) == 12 and digits.startswith("91"):
+        return digits if digits[2] in "6789" else None
+    if international and 8 <= len(digits) <= 15:
+        return digits
+    return None
+
+
+def whatsapp_link(doc: dict, phone: Optional[str]) -> Optional[dict]:
+    number = whatsapp_number(phone)
+    if number is None:
+        return None
+    text = f"{doc['subject']}\n\n{doc['body']}"
+    return {"url": f"https://wa.me/{number}?text={quote(text, safe='')}", "phone": f"+{number}"}
 
 
 def to_eml(doc: dict, sender: Optional[str]) -> bytes:

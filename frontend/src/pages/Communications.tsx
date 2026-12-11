@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Check, Copy, Download, Mail, Send, X } from "lucide-react"
+import { Check, Copy, Download, Mail, MessageCircle, Send, X } from "lucide-react"
 import { PageHeader } from "@/components/layout/AppShell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,7 +11,7 @@ import { useNavigate } from "react-router-dom"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useCommunicationActions, useCommunications, type Communication } from "@/hooks/automation"
 import { useSuppliers } from "@/hooks/queries"
-import { downloadFile } from "@/lib/api"
+import { api, downloadFile } from "@/lib/api"
 import { cn, relativeTime } from "@/lib/utils"
 
 const KIND_LABEL = { rfq: "Price request", negotiation: "Negotiation", purchase_order: "Purchase order" } as const
@@ -46,6 +46,20 @@ function Detail({ item }: { item: Communication }) {
   const editable = item.status === "draft"
   const dirty = subject !== item.subject || body !== item.body || to !== (item.to_email ?? "")
   const run = (promise: Promise<unknown>) => promise.then(() => setError(null)).catch((e) => setError(friendly(e)))
+  const [opening, setOpening] = React.useState(false)
+  // Personal WhatsApp has no API: open the approved message in the buyer's own WhatsApp (wa.me link) to press send.
+  // The tab is opened on the click itself so the browser does not block it as a pop-up.
+  const sendOnWhatsApp = () => {
+    const tab = window.open("", "_blank")
+    setOpening(true)
+    api.get<{ url: string; phone: string }>(`/communications/${item.id}/whatsapp`)
+      .then(({ url }) => {
+        if (tab) { tab.opener = null; tab.location.href = url } else window.location.href = url
+        setError(null)
+      })
+      .catch((e) => { tab?.close(); setError(friendly(e)) })
+      .finally(() => setOpening(false))
+  }
 
   return (
     <Card>
@@ -89,6 +103,11 @@ function Detail({ item }: { item: Communication }) {
               <Send className="h-4 w-4" />Mark as sent
             </Button>
           )}
+          {(item.status === "approved" || item.status === "sent") && (
+            <Button variant="outline" onClick={sendOnWhatsApp} disabled={opening}>
+              {opening ? <Spinner /> : <MessageCircle className="h-4 w-4" />}Send on WhatsApp
+            </Button>
+          )}
           <Button variant="outline" onClick={() => run(downloadFile(`/communications/${item.id}/eml`, `${item.kind}-${item.id}.eml`))}>
             <Download className="h-4 w-4" />Download
           </Button>
@@ -102,7 +121,7 @@ function Detail({ item }: { item: Communication }) {
           )}
         </div>
         {editable && dirty && <p className="text-sm text-muted-foreground">Save your changes before approving.</p>}
-        <p className="text-sm text-muted-foreground">Approve, then download or copy it and send it from your own email.</p>
+        <p className="text-sm text-muted-foreground">Approve, then send it from your own email (download or copy) or open it in WhatsApp to the supplier&apos;s mobile number, and press Mark as sent.</p>
 
       </CardContent>
     </Card>
