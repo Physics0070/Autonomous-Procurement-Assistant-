@@ -13,6 +13,7 @@ import logging
 from typing import Any, Optional, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from pydantic import EmailStr, TypeAdapter, ValidationError
 
 from app.core.config import settings
 from app.core.errors import NotFoundError
@@ -389,11 +390,13 @@ class ProcessingPipeline:
         return await self.suppliers.create(
             organization_id,
             {
-                "name": normalized.supplier.name,
-                "email": normalized.supplier.email,
-                "phone": normalized.supplier.phone,
-                "gst_number": normalized.supplier.gst_number,
-                "address": normalized.supplier.address,
+                # What a reader extracted is checked against the supplier schema first: one misread email
+                # ("sales@acme,com") saved as is would make the whole supplier list fail to load.
+                "name": normalized.supplier.name[:200],
+                "email": _valid_email(normalized.supplier.email),
+                "phone": _fits(normalized.supplier.phone, 40),
+                "gst_number": _fits(normalized.supplier.gst_number, 40),
+                "address": _fits(normalized.supplier.address, 1000),
                 "metadata": {"created_from": "quotation_extraction"},
                 "reliability": compute_reliability(),
             },
@@ -438,3 +441,21 @@ def _oid(value):
     from app.repositories.base import maybe_object_id
 
     return maybe_object_id(value)
+
+
+_EMAIL = TypeAdapter(EmailStr)
+
+
+def _valid_email(value: Optional[str]) -> Optional[str]:
+    """The email if it is a valid address, else None (a misread email is dropped, not stored)."""
+    if not value:
+        return None
+    try:
+        return _EMAIL.validate_python(value)
+    except ValidationError:
+        return None
+
+
+def _fits(value: Optional[str], limit: int) -> Optional[str]:
+    """Text longer than the supplier schema allows is dropped rather than stored."""
+    return value if value and len(value) <= limit else None

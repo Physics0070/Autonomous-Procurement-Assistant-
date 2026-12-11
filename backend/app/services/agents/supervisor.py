@@ -62,10 +62,10 @@ def allowed_actions(facts: dict, done: list[str]) -> list[Action]:
         return ["recommendation", "risk"]
     if "risk" not in done:
         return ["risk", "negotiation"]
-    if not facts.get("communication_id"):
+    if not facts.get("communication_id") and not facts.get("purchase_order_id"):
         # Negotiating is optional: with nothing to improve on, go straight to the order.
         return ["negotiation", "purchase_order"] if facts.get("negotiable") else ["purchase_order", "negotiation"]
-    if not facts.get("approved_negotiation"):
+    if facts.get("communication_id") and not facts.get("approved_negotiation"):
         return ["pause"]
     if not facts.get("purchase_order_id"):
         return ["purchase_order"]
@@ -117,8 +117,8 @@ async def run_supervisor(ctx: AgentContext, request: dict, *, state: Optional[Su
         if decision["action"] == "finish":
             return Command(goto=END, update={**update, "status": "completed"})
         if decision["action"] == "pause":
-            waiting = ("the negotiation draft" if not state["facts"].get("approved_negotiation")
-                       else f"purchase order {state['facts'].get('po_number')}")
+            waiting = (f"purchase order {state['facts'].get('po_number')}" if _waiting_for_order(state["facts"])
+                       else "the negotiation draft")
             return Command(goto=END, update={
                 **update, "status": "awaiting_approval",
                 "pending": {"waiting_for": waiting,
@@ -184,6 +184,11 @@ async def _rebuild_comparison(ctx: AgentContext, request_id: str):
     return ComparisonResult.model_validate(stored)
 
 
+def _waiting_for_order(facts: dict) -> bool:
+    """Is the paused run waiting for its purchase order (rather than a negotiation draft) to be approved?"""
+    return bool(facts.get("purchase_order_id")) and not facts.get("approved_purchase_order")
+
+
 def _negotiable(row: dict) -> bool:
     """Is there anything worth asking this supplier to improve?"""
     weak = settings.NEGOTIATION_WEAK_CRITERION_SCORE
@@ -215,7 +220,7 @@ async def resume_supervisor(ctx: AgentContext, run: dict, request: dict, *, appr
     if not approved:
         await ctx.recorder.save_state({**saved, "status": "cancelled"})
         return await ctx.recorder.finish("cancelled", {"reason": "A person rejected what the run was waiting for."})
-    facts["approved_negotiation" if not facts.get("approved_negotiation") else "approved_purchase_order"] = True
+    facts["approved_purchase_order" if _waiting_for_order(facts) else "approved_negotiation"] = True
     # rows are rebuilt from the stored comparison so the agents see the same figures as before
     stored = await ctx.comparisons.latest_for_request(ctx.org_id, request["id"])
     if not stored:

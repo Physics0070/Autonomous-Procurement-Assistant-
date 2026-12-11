@@ -315,7 +315,7 @@ export function PurchaseOrdersPage() {
               ))}
             </ul>
           </Card>
-          {selected && <Detail po={selected} />}
+          {selected && <Detail key={selected.id} po={selected} />}
         </div>
       )}
     </div>

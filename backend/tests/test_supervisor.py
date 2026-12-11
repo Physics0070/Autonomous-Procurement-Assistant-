@@ -49,6 +49,15 @@ def test_the_policy_never_allows_an_order_before_comparison_and_approval():
     assert allowed_actions({**approved, "purchase_order_id": "p1", "approved_purchase_order": True}, done) == ["finish"]
 
 
+def test_with_nothing_to_negotiate_the_order_waits_for_approval_instead_of_repeating():
+    # Audit finding: after an order made without negotiating, the policy used to offer the order again, looping
+    # until the step budget ran out.
+    done = ["comparison", "recommendation", "risk", "purchase_order"]
+    ordered = {"rows": [{}], "negotiable": False, "purchase_order_id": "p1"}
+    assert allowed_actions(ordered, done) == ["pause"]
+    assert allowed_actions({**ordered, "approved_purchase_order": True}, done) == ["finish"]
+
+
 async def test_supervisor_runs_the_specialists_and_stops_for_approval(api, sourcing):
     response = await start(api, sourcing)
     assert response.status_code == 201, response.text
@@ -157,3 +166,21 @@ async def test_supervisor_runs_are_isolated(api, sourcing, org_b):
     run = (await start(api, sourcing)).json()
     assert (await api.post(f"/api/v1/agents/runs/{run['id']}/resume", headers=org_b["headers"],
                            json={"approved": True})).status_code == 404
+
+
+async def test_with_nothing_to_negotiate_the_run_orders_once_and_waits(api, sourcing, monkeypatch):
+    import app.services.agents.supervisor as sup
+    monkeypatch.setattr(sup, "_negotiable", lambda row: False)
+    h = sourcing["headers"]
+    run = (await start(api, sourcing)).json()
+    assert run["status"] == "awaiting_approval"
+    assert [s["agent"] for s in run["steps"]].count("Purchase Order Agent") == 1
+    assert run["output"]["pending"]["waiting_for"].startswith("purchase order PO-")
+    assert (await api.get("/api/v1/communications", headers=h)).json() == []  # no negotiation drafted
+
+    pos = (await api.get("/api/v1/purchase-orders", headers=h)).json()
+    assert len(pos) == 1
+    await api.post(f"/api/v1/purchase-orders/{pos[0]['id']}/approve", headers=h)
+    done = (await api.post(f"/api/v1/agents/runs/{run['id']}/resume", headers=h, json={"approved": True})).json()
+    assert done["status"] == "completed"
+    assert len((await api.get("/api/v1/purchase-orders", headers=h)).json()) == 1

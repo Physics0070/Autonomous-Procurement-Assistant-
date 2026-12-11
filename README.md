@@ -46,7 +46,7 @@ Nothing is e-mailed by the app and nothing is ordered without a person approving
 | HSN code, heading accuracy with the model | 91.3% [85.7 to 94.9] on 150 random items of the team's 750-item set (11 Dec), 98.8% on the easy benchmark; without the model (BM25 text search) 67.1% on the benchmark test items and 40.8% on the 750 |
 | Demand forecast error (WAPE, 4 real SCMS series, 12 cut-offs) | 21.4% shipment count, 29.8% ARV, 30.7% order value, 54.8% HRDT (bursty demand) |
 | Price errors caught (team-supplied labelled file) | precision 0.75, recall 1.00 |
-| Automated tests | 8,610 passing, 60 skipped, 0 failing in the latest complete run (12 Dec 2026) (about 420 written test functions, expanded to 8,000+ generated stress cases), plus 6 of 6 browser tests of the main flow; a final end-to-end check on 12 Dec also ran live uploads and the live AI agent; fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
+| Automated tests | 8,623 passing, 60 skipped, 0 failing in the latest complete run (12 Dec 2026; 3 tests added since for the audit fixes, also passing) (about 420 written test functions, expanded to 8,000+ generated stress cases), plus 6 of 6 browser tests of the main flow; a final end-to-end check on 12 Dec also ran live uploads and the live AI agent; fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
 
 **Team:** Vishwajeet Surve, Soham Joshi, Soham Mote and Atharva Sonje, Department of Computer Engineering, Vishwakarma Institute of Technology, Pune. Guide: Prashant L. Mandale.
 
@@ -172,7 +172,7 @@ The complete picture (all numbers, models, APIs and limits) is in the [final rep
 - [x] Late-delivery risk, price-error detection, forecast with range, HSN suggestion
 - [x] Assistant with search over your own quotations and e-mails
 - [x] Dark amber interface and the original file beside the extracted numbers
-- [x] 8,000+ automated tests and a published validation report (latest complete run: 8,610 passed, 60 skipped)
+- [x] 8,000+ automated tests and a published validation report (latest complete run: 8,623 passed, 60 skipped)
 - [x] Browser tests of the main flow (Playwright)
 - [x] Fewer needless review flags: figures that can be computed exactly are shown as computed, not flagged
 - [x] Evidence-based supplier scorecard: receipt-based on-time in full, line-level inspection, invoice checks

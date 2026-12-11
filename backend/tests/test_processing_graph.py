@@ -118,3 +118,24 @@ Delivery: 7 days
     item = result["ai_extraction"]["items"][0]
     assert (item["quantity"], item["unit_price"]) == (100, 292)
     assert result["validation"]["error_count"] == 0
+
+
+async def test_a_misread_supplier_email_is_dropped_so_the_supplier_list_still_loads(db, org_a, api, storage):
+    # Audit finding: an extracted email such as "sales@acme,com" was stored as is, and the supplier list (which
+    # validates emails) then failed with a server error for the whole organization.
+    from app.schemas.normalized import NormalizedQuotation, NormalizedSupplier
+    pipeline = ProcessingPipeline(
+        quotations=QuotationRepository(db), suppliers=SupplierRepository(db), requests=ProcurementRequestRepository(db),
+        price_history=PriceHistoryRepository(db), storage=storage,
+    )
+    misread = NormalizedQuotation(supplier=NormalizedSupplier(
+        name="Acme Hardware", email="sales@acme,com", phone="9" * 60, gst_number=None, address="Pune"))
+    created = await pipeline._resolve_supplier(org_a["org_id"], misread)
+    assert created["email"] is None and created["phone"] is None and created["address"] == "Pune"
+
+    good = NormalizedQuotation(supplier=NormalizedSupplier(name="Bharat Tools", email="sales@bharattools.com"))
+    assert (await pipeline._resolve_supplier(org_a["org_id"], good))["email"] == "sales@bharattools.com"
+
+    listed = await api.get("/api/v1/suppliers", headers=org_a["headers"])
+    assert listed.status_code == 200, listed.text
+    assert {s["name"] for s in listed.json()["items"]} >= {"Acme Hardware", "Bharat Tools"}
