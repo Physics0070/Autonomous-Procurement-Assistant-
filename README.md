@@ -37,13 +37,13 @@ Nothing is e-mailed by the app and nothing is ordered without a person approving
 |---|---|
 | Late-delivery risk, ROC-AUC on 2,545 later USAID shipments | 0.832 [0.815 to 0.850], against 0.761 for the supplier's own record. Trained on earlier years and tested on the next one, it is weaker (0.44 to 0.69), so it is a warning signal, not a decision |
 | Late-delivery alerts (per-segment thresholds, Dec 2026) | 61.5% of late orders caught, 32.0% of alerts right; external vendors 18 of 38 caught (0 before) |
-| Extraction on **real supplier quotations** (16 documents; answers read off the originals during development, not an independent label set) | 96.6 to 96.9% of fields (typed documents about 98%; handwriting 56 to 67% on 2 documents) |
+| Extraction on **real supplier quotations** (16 documents; answers read off the originals during development, not an independent label set) | 96.6 to 96.9% of fields (typed documents about 98%). Real handwriting, 11 Dec (answer keys typed by the team, not independent): 93.0% on 10 notebook bills and 83.1% on 8 handwritten quotations; line items 97 to 98%, no values invented, every wrong total flagged; known gaps: GSTINs and delivery written as a date |
 | Extraction on **code-generated benchmark quotations** (40 held back and read once, not real suppliers' documents) | 97.7% of fields (digital PDF 99.8%, Excel 100%, photo 98.9%, scanned PDF 89.6%); current benchmark, all 130 re-scored on 4 Dec: 98.0% (scanned PDF 96.8%, photo 95.0%); method in [docs/EXTRACTION_BENCHMARK.md](docs/EXTRACTION_BENCHMARK.md) |
 | Supplier arithmetic mistakes sent for review (code-generated benchmark) | 11 of 11 |
 | HSN code, heading accuracy with the model | 91.3% [85.7 to 94.9] on 150 random items of the team's 750-item set (11 Dec), 98.8% on the easy benchmark; without the model (BM25 text search) 67.1% on the benchmark test items and 40.8% on the 750 |
 | Demand forecast error (WAPE, 4 real SCMS series, 12 cut-offs) | 21.4% shipment count, 29.8% ARV, 30.7% order value, 54.8% HRDT (bursty demand) |
 | Price errors caught (team-supplied labelled file) | precision 0.75, recall 1.00 |
-| Automated tests | 8,609 passing, 60 skipped, 0 failing in the latest complete run (11 Dec 2026) (about 420 written test functions, expanded to 8,000+ generated stress cases), plus 6 browser tests of the main flow; fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
+| Automated tests | 8,610 passing, 60 skipped, 0 failing in the latest complete run (12 Dec 2026) (about 420 written test functions, expanded to 8,000+ generated stress cases), plus 6 browser tests of the main flow; fix-by-fix results in [docs/SCORING_FIX_VERIFICATION.md](docs/SCORING_FIX_VERIFICATION.md) |
 
 **Team:** Vishwajeet Surve, Soham Joshi, Soham Mote and Atharva Sonje, Department of Computer Engineering, Vishwakarma Institute of Technology, Pune. Guide: Prashant L. Mandale.
 
@@ -169,7 +169,7 @@ The complete picture (all numbers, models, APIs and limits) is in the [final rep
 - [x] Late-delivery risk, price-error detection, forecast with range, HSN suggestion
 - [x] Assistant with search over your own quotations and e-mails
 - [x] Dark amber interface and the original file beside the extracted numbers
-- [x] 8,000+ automated tests and a published validation report (latest complete run: 8,609 passed, 60 skipped)
+- [x] 8,000+ automated tests and a published validation report (latest complete run: 8,610 passed, 60 skipped)
 - [x] Browser tests of the main flow (Playwright)
 - [x] Fewer needless review flags: figures that can be computed exactly are shown as computed, not flagged
 - [x] Evidence-based supplier scorecard: receipt-based on-time in full, line-level inspection, invoice checks

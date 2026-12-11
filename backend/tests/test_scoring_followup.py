@@ -195,3 +195,13 @@ async def test_zero_invoice_amount_is_refused_by_the_api(api, sourcing):
     lines = [{"line": i, "received_quantity": line["quantity"]} for i, line in enumerate(po["lines"])]
     response = await api.put(f"/api/v1/purchase-orders/{po['id']}/receipt", headers=h, json={"lines": lines, "invoice_amount": 0})
     assert response.status_code == 422
+
+
+def test_a_quotation_for_none_of_the_requested_items_is_not_recommended():
+    # Found in the 11 Dec smoke run: a cheap quotation for other goods (coverage 0) was recommended on price.
+    wrong = quote("tents", total=500, tax_pct=18)
+    wrong["match_result"] = {"matched_count": 0, "coverage": 0.0, "matches": []}
+    result = build_comparison(REQUEST, [wrong, quote("right", total=1180, tax_pct=18)])
+    tents = next(s for s in result.suppliers if s.supplier_name == "tents")
+    assert tents.requires_review and any("none of the requested items" in r for r in tents.review_reasons)
+    assert result.recommended_supplier_name == "right"

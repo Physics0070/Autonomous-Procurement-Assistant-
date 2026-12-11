@@ -501,6 +501,11 @@ def build_comparison(
                 other_deductions.append(
                     f"Quotes {row['matched']} of {requested_count} requested items."
                 )
+            # Matching ran and found none of the requested items: its total prices something else, so it is never
+            # recommended on price alone (award already refuses it).
+            if row["coverage"] is not None and float(row["coverage"]) == 0.0 and not row["matched"] and requested_count:
+                review_reasons.append("Quotes none of the requested items: check that it belongs to this request "
+                                      "before awarding.")
 
         # Validation findings are never scored: until a person confirms them they may be our own reading errors.
         confirmed, unverified = _issue_origin(quotation, row["validation"] or {})
